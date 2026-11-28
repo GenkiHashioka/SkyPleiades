@@ -10,3 +10,4 @@
 |---|---|
 | 0001 | [Claude Code を先生役、Codex をレビュー役に分ける](0001-claude-teaches-codex-reviews.md) |
 | 0002 | [共通のルールは日本語の AGENTS.md に一本化し、CLAUDE.md から取り込む](0002-agents-md-as-single-source.md) |
+| 0003 | [詳細設計書は Issue ごとではなく機能ごとに作り、今の姿を保つ](0003-design-docs-per-feature.md) |
