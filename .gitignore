@@ -2,3 +2,14 @@
 !.claude/settings.json
 !.claude/skills/
 !.claude/hooks/
+
+# Android Studio / Gradle
+.gradle/
+/build/
+/local.properties
+/.idea/
+*.iml
+/captures/
+.externalNativeBuild/
+.cxx/
+.kotlin/
