@@ -91,7 +91,15 @@ Issue を起票するタイミングは、次のとおりとする。
 - Windows 11。クローンは `C:\Users\gensh\projects\SkyPleiades` の 1 つだけ
 - Claude Code と Codex は、どちらも Windows で直接起動する
 - 本人が実行するコマンドは、Git Bash の書き方で示す
-- Android のビルドとテストのコマンドは、Android プロジェクトを作ったときにここへ書く
+- Android のビルドとテストは、リポジトリのいちばん上で、Gradle Wrapper（`gradlew`）を通して実行する
+
+  ```bash
+  ./gradlew assembleDebug         # 開発用（debug）のアプリをビルドする
+  ./gradlew test                  # PC の上で動くテスト（ユニットテスト）を実行する
+  ./gradlew connectedAndroidTest  # エミュレータや実機の上で動くテストを実行する。エミュレータを起動しておく
+  ```
+
+- `gradlew` は、Windows のユーザー環境変数 `JAVA_HOME` で Java を探す。値は Android Studio に入っている Java（`C:\Program Files\Android\Android Studio\jbr`）とする
 
 ## 9. Git / PR の運用
 
