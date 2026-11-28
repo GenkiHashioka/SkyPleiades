@@ -42,6 +42,7 @@
 - Android 15（API 35）から、`targetSdk` が 35 以上のアプリは、端末の Android が強制的に画面の端まで広げる。`enableEdgeToEdge()` は、Android 14 以下の端末でも見た目をそろえるために残す
 - Android Studio は、すでに `.gitignore` があると、自分のひな形の `.gitignore` を書き込まない。Android 用の除外の行は、自分で足す必要がある
 - Windows で `core.filemode` が `false` だと、Git は `gradlew` の実行の印を読み取らない。`git add --chmod=+x gradlew` で付ける
+- `git ls-files --others` は、まだ追跡していないファイルしか出さない。コミットや PR に入るものを確かめるには、`git diff --name-status main...HEAD` のように、実際に入る差分を見る
 
 ## 確認したこと
 
@@ -50,11 +51,12 @@
 | エミュレータで、空の画面のアプリが起動する（完了条件） | 「Hello Android!」が表示された。ライブラリを上げたあとも同じ | 本人が確認、Claude は報告を受けた |
 | `./gradlew assembleDebug`、`test`、`connectedAndroidTest` | すべて `BUILD SUCCESSFUL`。ライブラリを上げたあとも同じ | 本人が実行、Claude は報告を受けた |
 | `local.properties`、`.idea/`、`.gradle/` がコミットされない | `git check-ignore -v` で、3 つとも `.gitignore` の足した行で除外されていた | 本人が実行、Claude が出力を確認 |
-| コミットされるファイルに、秘密情報や端末ごとの設定がない | `git ls-files --others --exclude-standard` の一覧と、`gradle.properties`、`gradle-daemon-jvm.properties` の中身を見た | Claude |
+| PR で入るファイルに、秘密情報や端末ごとの設定がない | `git diff --name-status main...HEAD` で、入るファイルを一覧にした。`local.properties`、`.idea/`、`.gradle/` などはなかった。差分の中身を `api key`、`secret`、`token`、`password`、`sdk.dir` で検索し、何も見つからなかった。`gradle.properties` と `gradle-daemon-jvm.properties` の中身も見た | Claude |
 | アプリ ID、`namespace`、`minSdk`、`compileSdk` が決めた値になっている | `app/build.gradle.kts` で確かめた | Claude |
 | `gradlew` が実行できるファイルとして登録されている | `git ls-files -s gradlew` が `100755` | Claude |
 | アプリ ID と `minSdk` を、なぜそう決めたか説明できる（完了条件） | アプリ ID は「実名を避けてハンドルとコード名にした」、`minSdk` は「`java.time` と通知チャンネルを扱えるようにするため」と説明した。実名を避けるのが特に大事なのは公開後に変えられないから、という点は Claude が補った | 本人が説明、Claude が確認 |
 | 主なファイルの役割を説明できる（完了条件） | `settings.gradle.kts`、`build.gradle.kts`、`libs.versions.toml`、`app/build.gradle.kts`、`AndroidManifest.xml`、`MainActivity.kt` について、それぞれ質問に答えた。`targetSdk` と `MAIN` / `LAUNCHER` は、Claude が説明し直した | 本人が説明、Claude が確認 |
+| `/codex:review --base main` | 指摘 1 件（P2）を採用した。秘密情報の確認を `git ls-files --others` で記録していたが、`git add` 済みのファイルを見落とす方法だった。PR で入る差分で確かめ直し、上の行を直した | 本人が実行、Claude が解説 |
 | `apply false` を消すと失敗する | 実際に消して、AGP が `apply false` を勧めるエラーを確かめた | 本人が実行、Claude が出力を解説 |
 | `innerPadding` を外すと、文字がステータスバーと重なる | 実際に外して起動し、見比べた | 本人 |
 
