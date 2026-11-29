@@ -15,3 +15,4 @@
 | 0005 | [日時は Instant で持ち、データベースにはミリ秒の数値で保存する](0005-store-datetimes-as-instant.md) |
 | 0006 | [画面の移り方には Jetpack Navigation 3 を使う](0006-navigation-3.md) |
 | 0007 | [データベースには Room 3 系（androidx.room3）を使う](0007-room-3.md) |
+| 0008 | [部品は、手で書いた置き場（AppContainer）から渡し、DI のライブラリは使わない](0008-manual-dependency-injection.md) |

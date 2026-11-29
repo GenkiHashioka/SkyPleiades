@@ -21,7 +21,28 @@ Google のアプリ アーキテクチャ ガイド（https://developer.android.
 | Repository | データの層の入口。画面の層は、Repository だけを通してデータを読み書きする。受付の保存に伴う処理（通知の予約など）も、ここにまとめる |
 | DAO（`@Dao`） | データベースを読み書きする窓口。読み出した値は Flow で返し、データが変わるたびに新しい値を届ける。Repository からだけ呼ぶ |
 
-### 1.1 守る考え方
+パッケージは、層ごとに分ける。`data` の中は、まだ分けない。
+
+| パッケージ | 中身 |
+|---|---|
+| `dev.genkichi.skypleiades.data` | データの層。Entity、型の変換係、DAO、データベース、Repository |
+| `dev.genkichi.skypleiades.ui` | 画面の層。画面と ViewModel |
+| `dev.genkichi.skypleiades.ui.theme` | 色、文字、テーマ |
+
+### 1.1 部品の作り方と渡し方
+
+部品は、使う側が自分で作らず、作られたものを外から受け取る（依存性の注入）。作って渡すのは、手で書いた部品の置き場が受け持つ。決めた理由は [ADR 0008](decisions/0008-manual-dependency-injection.md)。
+
+| クラス | パッケージ | 役割 |
+|---|---|---|
+| `SkyPleiadesApplication` | `dev.genkichi.skypleiades` | アプリ全体を表すクラス。`Application` を継承する。部品の置き場（`AppContainer`）を 1 つ持つ |
+| `AppContainer` | `dev.genkichi.skypleiades` | データベースと Repository を作り、持つ。どれも初めて使われたときに 1 回だけ作る |
+
+- データベースの作り方（ファイルの名前、ドライバー、型の変換係）を知っているのは、`AppContainer` だけにする
+- ViewModel は、`AppContainer` から Repository を受け取る
+- Repository は、コンストラクタで DAO を受け取る
+
+### 1.2 守る考え方
 
 - **関心の分離**：描く、状態を持つ、保存する、を別のコードに分ける。画面と ViewModel は、データベースを知らない
 - **単一の情報源（Single Source of Truth）**：受付の正しい値は、データベースにだけ置く。画面や ViewModel は、データベースから流れてきた値を表示に使う
@@ -31,18 +52,33 @@ Google のアプリ アーキテクチャ ガイド（https://developer.android.
 
 データは端末の中のデータベースに保存する（要件 4 章）。Room 3 系（`androidx.room3`）を使う。決めた理由は [ADR 0007](decisions/0007-room-3.md)。
 
-### 2.1 表の一覧
+### 2.1 データベース
+
+| 項目 | 値 |
+|---|---|
+| クラス | `SkyPleiadesDatabase`（`RoomDatabase` を継承する） |
+| ファイルの名前 | `skypleiades.db` |
+| バージョン | 1 |
+| 持つ表 | 受付（`TicketSale`） |
+| 型の変換係 | `InstantConverter` |
+| ドライバー | `AndroidSQLiteDriver` |
+| スキーマの書き出し先 | `app/schemas/`。リポジトリにコミットする |
+
+- データベースは、アプリの中に 1 つだけ作る
+- 表の形を変えるときは、バージョンを 1 つ上げ、古い形から新しい形へ移す手順（マイグレーション）を用意する
+
+### 2.2 表の一覧
 
 | 表 | 中身 | 詳細 |
 |---|---|---|
 | 受付（`ticket_sales`） | 受付の 1 件ずつ | [受付の詳細設計書](design/ticket-sale.md) |
 
-### 2.2 表をまたぐ決めごと
+### 2.3 表をまたぐ決めごと
 
 - **日時は `kotlin.time.Instant`（時差に左右されない、世界共通の 1 つの時点）で持つ。** Entity、型の変換係、DAO、Repository、ViewModel で使う。今の時刻は `Clock.System.now()`（`kotlin.time.Clock`）で取る。決めた理由は [ADR 0005](decisions/0005-store-datetimes-as-instant.md)
   - データベースには、1970 年からのミリ秒の数値で保存し、Room の型の変換係（`@ColumnTypeConverter`）で変換する
   - 入力は端末のタイムゾーンで受け取って `Instant` に直し、表示するときは端末のタイムゾーンに直す。タイムゾーンの扱いは、画面の側で `java.time` に変換して行う
-- **入力の決まり（必須かどうかなど）が条件によって変わる列は、空を許す。** 条件つきの決まりは、データベースではなく、入力を確かめる処理で守る
+- **入力の決まり（必須かどうかなど）が条件によって変わる列は、`NULL` を許す。** 条件つきの決まりは、データベースではなく、入力を確かめる処理で守る
 
 ## 3. 画面の移り方
 
