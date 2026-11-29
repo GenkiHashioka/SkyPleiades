@@ -29,7 +29,7 @@ Google のアプリ アーキテクチャ ガイド（https://developer.android.
 
 ## 2. データベースの全体
 
-データは端末の中のデータベースに保存する（要件 4 章）。Room を使う。
+データは端末の中のデータベースに保存する（要件 4 章）。Room 3 系（`androidx.room3`）を使う。決めた理由は [ADR 0007](decisions/0007-room-3.md)。
 
 ### 2.1 表の一覧
 
@@ -39,7 +39,9 @@ Google のアプリ アーキテクチャ ガイド（https://developer.android.
 
 ### 2.2 表をまたぐ決めごと
 
-- **日時は `Instant`（時差に左右されない、世界共通の 1 つの時点）で持つ。** データベースには、1970 年からのミリ秒の数値で保存し、Room の TypeConverter で変換する。入力は端末のタイムゾーンで受け取って `Instant` に直し、表示するときは端末のタイムゾーンに直す。決めた理由は [ADR 0005](decisions/0005-store-datetimes-as-instant.md)
+- **日時は `kotlin.time.Instant`（時差に左右されない、世界共通の 1 つの時点）で持つ。** Entity、型の変換係、DAO、Repository、ViewModel で使う。今の時刻は `Clock.System.now()`（`kotlin.time.Clock`）で取る。決めた理由は [ADR 0005](decisions/0005-store-datetimes-as-instant.md)
+  - データベースには、1970 年からのミリ秒の数値で保存し、Room の型の変換係（`@ColumnTypeConverter`）で変換する
+  - 入力は端末のタイムゾーンで受け取って `Instant` に直し、表示するときは端末のタイムゾーンに直す。タイムゾーンの扱いは、画面の側で `java.time` に変換して行う
 - **入力の決まり（必須かどうかなど）が条件によって変わる列は、空を許す。** 条件つきの決まりは、データベースではなく、入力を確かめる処理で守る
 
 ## 3. 画面の移り方
