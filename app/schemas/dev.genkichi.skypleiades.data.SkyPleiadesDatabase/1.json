@@ -1,0 +1,74 @@
+{
+  "formatVersion": 1,
+  "database": {
+    "version": 1,
+    "identityHash": "43bff10285e7ae6dc839607d01c5011b",
+    "entities": [
+      {
+        "tableName": "ticket_sales",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `event_name` TEXT NOT NULL, `sale_method` TEXT NOT NULL, `sale_type` TEXT NOT NULL, `oshi_name` TEXT, `application_url` TEXT, `application_start_at` INTEGER, `application_deadline_at` INTEGER, `result_announcement_at` INTEGER)",
+        "fields": [
+          {
+            "fieldPath": "id",
+            "columnName": "id",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "eventName",
+            "columnName": "event_name",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "saleMethod",
+            "columnName": "sale_method",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "saleType",
+            "columnName": "sale_type",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "oshiName",
+            "columnName": "oshi_name",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "applicationUrl",
+            "columnName": "application_url",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "applicationStartAt",
+            "columnName": "application_start_at",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "applicationDeadlineAt",
+            "columnName": "application_deadline_at",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "resultAnnouncementAt",
+            "columnName": "result_announcement_at",
+            "affinity": "INTEGER"
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": true,
+          "columnNames": [
+            "id"
+          ]
+        }
+      }
+    ],
+    "setupQueries": [
+      "CREATE TABLE IF NOT EXISTS room_master_table (id INTEGER PRIMARY KEY,identity_hash TEXT)",
+      "INSERT OR REPLACE INTO room_master_table (id,identity_hash) VALUES(42, '43bff10285e7ae6dc839607d01c5011b')"
+    ]
+  }
+}
