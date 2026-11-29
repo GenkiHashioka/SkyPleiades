@@ -11,3 +11,6 @@
 | 0001 | [Claude Code を先生役、Codex をレビュー役に分ける](0001-claude-teaches-codex-reviews.md) |
 | 0002 | [共通のルールは日本語の AGENTS.md に一本化し、CLAUDE.md から取り込む](0002-agents-md-as-single-source.md) |
 | 0003 | [詳細設計書は Issue ごとではなく機能ごとに作り、今の姿を保つ](0003-design-docs-per-feature.md) |
+| 0004 | [画面の層とデータの層に分け、Repository を置き、ドメイン層は置かない](0004-ui-and-data-layers-with-repository.md) |
+| 0005 | [日時は Instant で持ち、データベースにはミリ秒の数値で保存する](0005-store-datetimes-as-instant.md) |
+| 0006 | [画面の移り方には Jetpack Navigation 3 を使う](0006-navigation-3.md) |
