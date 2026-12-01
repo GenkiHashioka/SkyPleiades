@@ -28,11 +28,11 @@ interface TicketSaleDao {
     @Insert
     suspend fun insert(ticketSale: TicketSale): Long
 
-    /** [ticketSale] の `id` に当たる受付を直す。当たる受付がなければ、何もしない。 */
+    /** [ticketSale] の `id` に当たる受付を直し、直した行の数を返す。当たる受付がなければ `0` を返す。 */
     @Update
-    suspend fun update(ticketSale: TicketSale)
+    suspend fun update(ticketSale: TicketSale): Int
 
-    /** [ticketSale] の `id` に当たる受付を消す。当たる受付がなければ、何もしない。 */
+    /** [ticketSale] の `id` に当たる受付を消し、消した行の数を返す。当たる受付がなければ `0` を返す。 */
     @Delete
-    suspend fun delete(ticketSale: TicketSale)
+    suspend fun delete(ticketSale: TicketSale): Int
 }
