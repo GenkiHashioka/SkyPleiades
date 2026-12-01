@@ -7,7 +7,7 @@ import androidx.room3.RoomDatabase
 /**
  * アプリのデータベース。
  *
- * アプリの中に 1 つだけ作る。作るのは [AppContainer] だけにし、
+ * アプリの中に 1 つだけ作る。作るのは `AppContainer` だけにし、
  * ファイルの名前とドライバーは、そこで決める。
  *
  * 表の形を変えるときは、`version` を 1 つ上げ、古い形から新しい形へ移す手順
