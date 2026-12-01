@@ -25,7 +25,7 @@ Google のアプリ アーキテクチャ ガイド（https://developer.android.
 
 | パッケージ | 中身 |
 |---|---|
-| `dev.genkichi.skypleiades.data` | データの層。Entity、型の変換係、DAO、データベース、Repository |
+| `dev.genkichi.skypleiades.data` | データの層。Entity、型の変換係、DAO、データベース、Repository、Repository が投げる例外 |
 | `dev.genkichi.skypleiades.ui` | 画面の層。画面と ViewModel |
 | `dev.genkichi.skypleiades.ui.theme` | 色、文字、テーマ |
 
