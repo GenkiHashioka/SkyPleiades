@@ -38,7 +38,16 @@ Google のアプリ アーキテクチャ ガイド（https://developer.android.
 | `SkyPleiadesApplication` | `dev.genkichi.skypleiades` | アプリ全体を表すクラス。`Application` を継承する。部品の置き場（`AppContainer`）を 1 つ持つ |
 | `AppContainer` | `dev.genkichi.skypleiades` | データベースと Repository を作り、持つ。どれも初めて使われたときに 1 回だけ作る |
 
-- データベースの作り方（ファイルの名前、ドライバー、型の変換係）を知っているのは、`AppContainer` だけにする
+`AppContainer` は、次の部品を持つ。
+
+| 部品 | プロパティ | 型 | `AppContainer` の外から使えるか |
+|---|---|---|---|
+| データベース | `database` | `SkyPleiadesDatabase` | 使えない（`private`） |
+| 受付の Repository | `ticketSaleRepository` | `TicketSaleRepository` | 使える |
+
+- `AppContainer` は、コンストラクタでアプリ全体の `Context`（`applicationContext`）を受け取る
+- データベースの作り方（ファイルの名前とドライバー）を知っているのは、`AppContainer` だけにする。ドライバーは、省略せずに指定する
+- 型の変換係は、データベースのクラス（`SkyPleiadesDatabase`）の `@ColumnTypeConverters` で指定する
 - ViewModel は、`AppContainer` から Repository を受け取る
 - Repository は、コンストラクタで DAO を受け取る
 
