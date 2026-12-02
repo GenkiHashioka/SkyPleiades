@@ -38,6 +38,12 @@ Google のアプリ アーキテクチャ ガイド（https://developer.android.
 | `SkyPleiadesApplication` | `dev.genkichi.skypleiades` | アプリ全体を表すクラス。`Application` を継承する。部品の置き場（`AppContainer`）を 1 つ持つ |
 | `AppContainer` | `dev.genkichi.skypleiades` | データベースと Repository を作り、持つ。どれも初めて使われたときに 1 回だけ作る |
 
+`SkyPleiadesApplication` は、次のように作る。
+
+- `AppContainer` を、読み取り専用のプロパティ（`appContainer`）で持つ。初めて使われたときに 1 回だけ作り、外から使えるようにする
+- `AppContainer` には、アプリ全体の `Context` として、自分自身を渡す
+- `AndroidManifest.xml` の `<application>` の `android:name` に、`.SkyPleiadesApplication` を指定する
+
 `AppContainer` は、次の部品を持つ。
 
 | 部品 | プロパティ | 型 | `AppContainer` の外から使えるか |
