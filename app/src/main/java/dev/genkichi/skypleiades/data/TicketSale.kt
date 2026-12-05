@@ -47,3 +47,15 @@ data class TicketSale(
     @ColumnInfo(name = "result_announcement_at")
     val resultAnnouncementAt: Instant?,
 )
+
+/**
+ * 逃すと終わる時点。抽選では締切の日時、先着では申込開始の日時を返却する。
+ *
+ * 入力の画面で確かめているので、普通は `null` にならない。
+ * それでも `null` の時の扱いは、使用する側で決定する。
+ */
+val TicketSale.cutoffAt: Instant?
+    get() = when (saleMethod) {
+        SaleMethod.LOTTERY -> applicationDeadlineAt
+        SaleMethod.FIRST_COME -> applicationStartAt
+    }
