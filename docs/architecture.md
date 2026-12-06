@@ -63,6 +63,18 @@ ViewModel は、次のように作る。
 - factory は、作るときに使える情報（`CreationExtras`）から、`APPLICATION_KEY` でアプリ全体のオブジェクトを取り出し、`SkyPleiadesApplication` に変換する。その `appContainer` から Repository を取り出し、ViewModel のコンストラクタに渡す
 - 画面は、`viewModel(factory = <ViewModel のクラス>.Factory)` で ViewModel を受け取る。画面の中で、ViewModel のコンストラクタを直接呼ばない
 
+画面は、2 つの `@Composable` の関数に分けて作る。
+
+| 関数 | 名前 | 役割 |
+|---|---|---|
+| ViewModel とつなぐ関数 | `<画面>Route` | 引数の既定の値で ViewModel を受け取る。ViewModel の状態を `collectAsStateWithLifecycle()` で取り出し、描く関数に渡す |
+| 描く関数 | `<画面>Screen` | 引数で受け取った状態を描く。ViewModel を引数に取らない |
+
+- 2 つの関数は、同じファイル（`<画面>Screen.kt`）に置く
+- 画面の状態は `<画面>UiState.kt`、ViewModel は `<画面>ViewModel.kt` に置く
+- 状態を `sealed interface` で表す画面では、`when` で状態ごとに描き分け、`else` を書かない
+- 描く関数には、画面に出すものが変わる状態ごとに、プレビュー（`@Preview`）を置く。プレビューは、`<画面>Screen.kt` の中に `private` な関数で置く
+
 ### 1.2 守る考え方
 
 - **関心の分離**：描く、状態を持つ、保存する、を別のコードに分ける。画面と ViewModel は、データベースを知らない
