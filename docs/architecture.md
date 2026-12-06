@@ -54,8 +54,14 @@ Google のアプリ アーキテクチャ ガイド（https://developer.android.
 - `AppContainer` は、コンストラクタでアプリ全体の `Context`（`applicationContext`）を受け取る
 - データベースの作り方（ファイルの名前とドライバー）を知っているのは、`AppContainer` だけにする。ドライバーは、省略せずに指定する
 - 型の変換係は、データベースのクラス（`SkyPleiadesDatabase`）の `@ColumnTypeConverters` で指定する
-- ViewModel は、`AppContainer` から Repository を受け取る
 - Repository は、コンストラクタで DAO を受け取る
+
+ViewModel は、次のように作る。
+
+- ViewModel は、使う Repository をコンストラクタで受け取る
+- ViewModel を作る係（factory。`ViewModelProvider.Factory`）は、各 ViewModel の `companion object` に、`Factory` という名前のプロパティで置く。`viewModelFactory` と `initializer` で書く
+- factory は、作るときに使える情報（`CreationExtras`）から、`APPLICATION_KEY` でアプリ全体のオブジェクトを取り出し、`SkyPleiadesApplication` に変換する。その `appContainer` から Repository を取り出し、ViewModel のコンストラクタに渡す
+- 画面は、`viewModel(factory = <ViewModel のクラス>.Factory)` で ViewModel を受け取る。画面の中で、ViewModel のコンストラクタを直接呼ばない
 
 ### 1.2 守る考え方
 
