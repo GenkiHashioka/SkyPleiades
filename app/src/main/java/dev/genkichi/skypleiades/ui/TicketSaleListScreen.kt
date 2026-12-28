@@ -1,7 +1,11 @@
 package dev.genkichi.skypleiades.ui
 
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.Text
@@ -14,8 +18,15 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import dev.genkichi.skypleiades.data.SaleMethod
 import dev.genkichi.skypleiades.data.TicketSale
+import dev.genkichi.skypleiades.data.cutoffAt
 import dev.genkichi.skypleiades.ui.theme.SkyPleiadesTheme
+import java.time.ZoneId
+import java.time.format.DateTimeFormatter
 import kotlin.time.Instant
+import kotlin.time.toJavaInstant
+
+/** 表示する日時の形式。 */
+private val dateTimeFormatter = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm")
 
 /**
  * 受付一覧画面。アプリからは、こちらを呼び出す。
@@ -71,7 +82,7 @@ fun TicketSaleListScreen(
                             items = uiState.upcomingTicketSales,
                             key = { it.id },
                         ) { upcomingTicketSale ->
-                            Text(upcomingTicketSale.eventName)
+                            TicketSaleRow(ticketSale = upcomingTicketSale)
                         }
                     }
 
@@ -83,13 +94,62 @@ fun TicketSaleListScreen(
                             items = uiState.endedTicketSales,
                             key = { it.id },
                         ) { endedTicketSale ->
-                            Text(endedTicketSale.eventName)
+                            TicketSaleRow(ticketSale = endedTicketSale)
                         }
                     }
                 }
             }
         }
     }
+}
+
+/**
+ * 受付一覧画面の 1 行。[ticketSale] の 1 件分を描画する。
+ *
+ * 今より先の受付と、終わった受付の両方で使用する。
+ */
+@Composable
+private fun TicketSaleRow(
+    ticketSale: TicketSale,
+    modifier: Modifier = Modifier,
+) {
+    Column(modifier = modifier) {
+        Text(text = ticketSale.eventName)
+
+        val saleMethodLabel = when (ticketSale.saleMethod) {
+            SaleMethod.LOTTERY -> "抽選"
+            SaleMethod.FIRST_COME -> "先着"
+        }
+        Row(modifier = Modifier.fillMaxWidth()) {
+            Text(text = "${ticketSale.saleType}・$saleMethodLabel")
+            Spacer(Modifier.weight(1f))
+            if (ticketSale.oshiName != null) {
+                Text(text = ticketSale.oshiName)
+            }
+        }
+
+        val cutoffLabel = when (ticketSale.saleMethod) {
+            SaleMethod.LOTTERY -> "締切"
+            SaleMethod.FIRST_COME -> "申込開始"
+        }
+        val displayCutoffAt = formatDateTime(
+            instant = ticketSale.cutoffAt,
+            zoneId = ZoneId.systemDefault(),
+        )
+        Text(text = "$cutoffLabel $displayCutoffAt")
+    }
+}
+
+/**
+ * [instant] を、 [zoneId] の地域で見た日時の文字列にして返却する。
+ *
+ * 例 : `2027-01-20 23:59`。 [instant] が `null` の場合は「未入力」を返却する。
+ */
+private fun formatDateTime(instant: Instant?, zoneId: ZoneId): String {
+    if (instant == null) {
+        return "未入力"
+    }
+    return dateTimeFormatter.format(instant.toJavaInstant().atZone(zoneId))
 }
 
 @Preview(showBackground = true)
