@@ -145,7 +145,7 @@ private fun TicketSaleRow(
  *
  * 例 : `2027-01-20 23:59`。 [instant] が `null` の場合は「未入力」を返却する。
  */
-private fun formatDateTime(instant: Instant?, zoneId: ZoneId): String {
+internal fun formatDateTime(instant: Instant?, zoneId: ZoneId): String {
     if (instant == null) {
         return "未入力"
     }
