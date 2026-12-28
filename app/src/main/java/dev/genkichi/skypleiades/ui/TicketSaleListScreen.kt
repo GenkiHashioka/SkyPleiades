@@ -2,8 +2,6 @@ package dev.genkichi.skypleiades.ui
 
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.lazy.LazyColumn
@@ -113,20 +111,18 @@ private fun TicketSaleRow(
     ticketSale: TicketSale,
     modifier: Modifier = Modifier,
 ) {
-    Column(modifier = modifier) {
+    Column(modifier = modifier.fillMaxWidth()) {
         Text(text = ticketSale.eventName)
+
+        if (ticketSale.oshiName != null) {
+            Text(text = ticketSale.oshiName)
+        }
 
         val saleMethodLabel = when (ticketSale.saleMethod) {
             SaleMethod.LOTTERY -> "抽選"
             SaleMethod.FIRST_COME -> "先着"
         }
-        Row(modifier = Modifier.fillMaxWidth()) {
-            Text(text = "${ticketSale.saleType}・$saleMethodLabel")
-            Spacer(Modifier.weight(1f))
-            if (ticketSale.oshiName != null) {
-                Text(text = ticketSale.oshiName)
-            }
-        }
+        Text(text = "${ticketSale.saleType}・$saleMethodLabel")
 
         val cutoffLabel = when (ticketSale.saleMethod) {
             SaleMethod.LOTTERY -> "締切"
@@ -233,8 +229,8 @@ private fun TicketSaleListScreenUpcomingAndEndedPreview() {
             id = 1,
             eventName = "イベント1",
             saleMethod = SaleMethod.LOTTERY,
-            saleType = "ファンクラブ先行",
-            oshiName = "宝鐘マリン",
+            saleType = "オフィシャルファンクラブ会員限定 最速先行受付",
+            oshiName = "ネリッサ・レイヴンクロフト",
             applicationDeadlineAt = Instant.parse("2027-01-20T14:59:00Z"),
         )
         val upcomingTicketSale2 = createPreviewTicketSale(
