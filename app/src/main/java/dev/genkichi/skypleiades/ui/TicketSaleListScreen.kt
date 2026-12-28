@@ -152,6 +152,31 @@ private fun formatDateTime(instant: Instant?, zoneId: ZoneId): String {
     return dateTimeFormatter.format(instant.toJavaInstant().atZone(zoneId))
 }
 
+/**
+ * プレビュー用の [TicketSale] を生成する。
+ */
+private fun createPreviewTicketSale(
+    id: Long,
+    eventName: String,
+    saleMethod: SaleMethod,
+    saleType: String = "一般",
+    oshiName: String? = null,
+    applicationStartAt: Instant? = null,
+    applicationDeadlineAt: Instant? = null,
+): TicketSale {
+    return TicketSale(
+        id = id,
+        eventName = eventName,
+        saleMethod = saleMethod,
+        saleType = saleType,
+        oshiName = oshiName,
+        applicationUrl = null,
+        applicationStartAt = applicationStartAt,
+        applicationDeadlineAt = applicationDeadlineAt,
+        resultAnnouncementAt = null,
+    )
+}
+
 @Preview(showBackground = true)
 @Composable
 private fun TicketSaleListScreenEmptyPreview() {
@@ -169,38 +194,26 @@ private fun TicketSaleListScreenEmptyPreview() {
 @Composable
 private fun TicketSaleListScreenUpcomingTicketSalesEmptyPreview() {
     SkyPleiadesTheme {
-        val endedTicketSale1 = TicketSale(
+        val endedTicketSale1 = createPreviewTicketSale(
             id = 1,
             eventName = "イベント1",
             saleMethod = SaleMethod.FIRST_COME,
-            saleType = "一般",
             oshiName = "大空スバル",
-            applicationUrl = "https://example.com",
-            applicationStartAt = Instant.parse("2026-01-01T12:00:00Z"),
-            applicationDeadlineAt = Instant.parse("2026-01-01T12:00:00Z"),
-            resultAnnouncementAt = Instant.parse("2026-01-01T12:00:00Z"),
+            applicationStartAt = Instant.parse("2026-01-03T12:00:00Z"),
         )
-        val endedTicketSale2 = TicketSale(
+        val endedTicketSale2 = createPreviewTicketSale(
             id = 2,
             eventName = "イベント2",
             saleMethod = SaleMethod.FIRST_COME,
-            saleType = "一般",
             oshiName = "宝鐘マリン",
-            applicationUrl = "https://example.com",
-            applicationStartAt = Instant.parse("2026-01-01T12:00:00Z"),
-            applicationDeadlineAt = Instant.parse("2026-01-01T12:00:00Z"),
-            resultAnnouncementAt = Instant.parse("2026-01-01T12:00:00Z"),
+            applicationStartAt = Instant.parse("2026-01-02T12:00:00Z"),
         )
-        val endedTicketSale3 = TicketSale(
+        val endedTicketSale3 = createPreviewTicketSale(
             id = 3,
             eventName = "イベント3",
             saleMethod = SaleMethod.FIRST_COME,
-            saleType = "一般",
             oshiName = "白上フブキ",
-            applicationUrl = "https://example.com",
             applicationStartAt = Instant.parse("2026-01-01T12:00:00Z"),
-            applicationDeadlineAt = Instant.parse("2026-01-01T12:00:00Z"),
-            resultAnnouncementAt = Instant.parse("2026-01-01T12:00:00Z"),
         )
 
         TicketSaleListScreen(
@@ -216,55 +229,44 @@ private fun TicketSaleListScreenUpcomingTicketSalesEmptyPreview() {
 @Composable
 private fun TicketSaleListScreenUpcomingAndEndedPreview() {
     SkyPleiadesTheme {
-        val upcomingTicketSale1 = TicketSale(
+        val upcomingTicketSale1 = createPreviewTicketSale(
             id = 1,
             eventName = "イベント1",
-            saleMethod = SaleMethod.FIRST_COME,
-            saleType = "一般",
-            oshiName = "大空スバル",
-            applicationUrl = "https://example.com",
-            applicationStartAt = Instant.parse("2026-01-01T12:00:00Z"),
-            applicationDeadlineAt = Instant.parse("2026-01-01T12:00:00Z"),
-            resultAnnouncementAt = Instant.parse("2026-01-01T12:00:00Z"),
+            saleMethod = SaleMethod.LOTTERY,
+            saleType = "ファンクラブ先行",
+            oshiName = "宝鐘マリン",
+            applicationDeadlineAt = Instant.parse("2027-01-20T14:59:00Z"),
         )
-        val upcomingTicketSale2 = TicketSale(
+        val upcomingTicketSale2 = createPreviewTicketSale(
             id = 2,
             eventName = "イベント2",
             saleMethod = SaleMethod.FIRST_COME,
-            saleType = "一般",
-            oshiName = "宝鐘マリン",
-            applicationUrl = "https://example.com",
-            applicationStartAt = Instant.parse("2026-01-01T12:00:00Z"),
-            applicationDeadlineAt = Instant.parse("2026-01-01T12:00:00Z"),
-            resultAnnouncementAt = Instant.parse("2026-01-01T12:00:00Z"),
+            saleType = "先行販売",
+            applicationStartAt = Instant.parse("2027-02-01T03:00:00Z"),
         )
-        val endedTicketSale1 = TicketSale(
+        val upcomingTicketSale3 = createPreviewTicketSale(
             id = 3,
             eventName = "イベント3",
-            saleMethod = SaleMethod.FIRST_COME,
-            saleType = "一般",
-            oshiName = "白上フブキ",
-            applicationUrl = "https://example.com",
-            applicationStartAt = Instant.parse("2026-01-01T12:00:00Z"),
-            applicationDeadlineAt = Instant.parse("2026-01-01T12:00:00Z"),
-            resultAnnouncementAt = Instant.parse("2026-01-01T12:00:00Z"),
+            saleMethod = SaleMethod.LOTTERY,
+            oshiName = "大空スバル",
+            applicationDeadlineAt = null,
         )
-        val endedTicketSale2 = TicketSale(
+        val endedTicketSale1 = createPreviewTicketSale(
             id = 4,
             eventName = "イベント4",
             saleMethod = SaleMethod.FIRST_COME,
-            saleType = "一般",
             oshiName = "白上フブキ",
-            applicationUrl = "https://example.com",
             applicationStartAt = Instant.parse("2026-01-01T12:00:00Z"),
-            applicationDeadlineAt = Instant.parse("2026-01-01T12:00:00Z"),
-            resultAnnouncementAt = Instant.parse("2026-01-01T12:00:00Z"),
         )
 
         TicketSaleListScreen(
             uiState = TicketSaleListUiState.Loaded(
-                upcomingTicketSales = listOf(upcomingTicketSale1, upcomingTicketSale2),
-                endedTicketSales = listOf(endedTicketSale1, endedTicketSale2),
+                upcomingTicketSales = listOf(
+                    upcomingTicketSale1,
+                    upcomingTicketSale2,
+                    upcomingTicketSale3
+                ),
+                endedTicketSales = listOf(endedTicketSale1),
             )
         )
     }
