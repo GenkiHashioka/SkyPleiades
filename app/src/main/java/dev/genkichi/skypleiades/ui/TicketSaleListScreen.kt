@@ -58,43 +58,61 @@ fun TicketSaleListScreen(
         TicketSaleListUiState.Loading -> Unit
 
         is TicketSaleListUiState.Loaded -> {
-            if (uiState.upcomingTicketSales.isEmpty()
-                && uiState.endedTicketSales.isEmpty()
-            ) {
-                Box(
-                    modifier = modifier.fillMaxSize(),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Text("登録した受付はありません")
+            TicketSaleList(
+                upcomingTicketSales = uiState.upcomingTicketSales,
+                endedTicketSales = uiState.endedTicketSales,
+                modifier = modifier,
+            )
+        }
+    }
+}
+
+/**
+ * 受付の一覧。 [upcomingTicketSales] の下に、 [endedTicketSales] を「終わった受付」としてまとめて描画する。
+ *
+ * 並び替えはせず、渡された順のまま描画する。両方が 0 件の場合は、受付がないことを知らせる文言を描画する。
+ */
+@Composable
+private fun TicketSaleList(
+    upcomingTicketSales: List<TicketSale>,
+    endedTicketSales: List<TicketSale>,
+    modifier: Modifier = Modifier,
+) {
+    if (upcomingTicketSales.isEmpty()
+        && endedTicketSales.isEmpty()
+    ) {
+        Box(
+            modifier = modifier.fillMaxSize(),
+            contentAlignment = Alignment.Center,
+        ) {
+            Text("登録した受付はありません")
+        }
+    } else {
+        LazyColumn(
+            modifier = modifier,
+        ) {
+            if (upcomingTicketSales.isEmpty()) {
+                item {
+                    Text("今より先の受付はありません")
                 }
             } else {
-                LazyColumn(
-                    modifier = modifier,
-                ) {
-                    if (uiState.upcomingTicketSales.isEmpty()) {
-                        item {
-                            Text("今より先の受付はありません")
-                        }
-                    } else {
-                        items(
-                            items = uiState.upcomingTicketSales,
-                            key = { it.id },
-                        ) { upcomingTicketSale ->
-                            TicketSaleRow(ticketSale = upcomingTicketSale)
-                        }
-                    }
+                items(
+                    items = upcomingTicketSales,
+                    key = { it.id },
+                ) { upcomingTicketSale ->
+                    TicketSaleRow(ticketSale = upcomingTicketSale)
+                }
+            }
 
-                    if (uiState.endedTicketSales.isNotEmpty()) {
-                        item {
-                            Text("終わった受付")
-                        }
-                        items(
-                            items = uiState.endedTicketSales,
-                            key = { it.id },
-                        ) { endedTicketSale ->
-                            TicketSaleRow(ticketSale = endedTicketSale)
-                        }
-                    }
+            if (endedTicketSales.isNotEmpty()) {
+                item {
+                    Text("終わった受付")
+                }
+                items(
+                    items = endedTicketSales,
+                    key = { it.id },
+                ) { endedTicketSale ->
+                    TicketSaleRow(ticketSale = endedTicketSale)
                 }
             }
         }
