@@ -130,3 +130,42 @@ Jetpack Navigation 3 を使い、今までに開いた画面の履歴（バッ�
 
 - 登録と編集は、同じ入力の画面を使う
 - 削除は詳細の画面から行い、確かめのダイアログを出してから消す
+
+### 3.1 キーと画面
+
+バックスタックには、どの画面かを表すキー（`NavKey`）を、開いた順に入れる。末尾のキーの画面を出す。
+
+| 画面 | キー | キーが持つ値 |
+|---|---|---|
+| 一覧 | `TicketSaleListKey` | なし |
+| 詳細 | `TicketSaleDetailKey` | `ticketSaleId: Long` |
+| 入力（登録） | `TicketSaleInputKey` | `ticketSaleId: Long?`。`null` にする |
+| 入力（編集） | `TicketSaleInputKey` | `ticketSaleId: Long?`。直す受付の `id` にする |
+
+- キーには `@Serializable` を付ける
+- キーと、キーを画面に対応させる関数（`SkyPleiadesNavigation`）は、`ui` パッケージの `SkyPleiadesNavigation.kt` に置く
+- バックスタックは、`SkyPleiadesNavigation` の中で `rememberNavBackStack(TicketSaleListKey)` で作る
+- 画面には、バックスタックもキーも渡さない。画面は、押されたことなどを引数の関数（`onTicketSaleClick` など）で伝え、`SkyPleiadesNavigation` がバックスタックを変える
+
+### 3.2 バックスタックの変え方
+
+| 起きたこと | 変え方 |
+|---|---|
+| 一覧で受付を押した | 末尾に `TicketSaleDetailKey`（押した受付の `id`）を足す |
+| 一覧で追加のボタンを押した | 末尾に `TicketSaleInputKey`（`null`）を足す |
+| 詳細で編集を押した | 末尾に `TicketSaleInputKey`（出している受付の `id`）を足す |
+| 1 つ前の画面に戻る（戻る操作、登録や編集の保存） | 末尾を 1 つ消す |
+| 一覧に戻る（削除、受付がデータベースにない） | 先頭の `TicketSaleListKey` だけを残し、ほかをすべて消す |
+
+- バックスタックは、空にしない
+
+### 3.3 ViewModel を持つ範囲
+
+ViewModel は、バックスタックのキーごとに持つ。キーがバックスタックから消えたら、その画面の ViewModel も消す。
+
+表示係（`NavDisplay`）の `entryDecorators` に、次の 2 つをこの順で渡す。
+
+| 順 | 渡すもの | 役割 |
+|---|---|---|
+| 1 | `rememberSaveableStateHolderNavEntryDecorator()` | `rememberSaveable` の値を、キーごとに持つ |
+| 2 | `rememberViewModelStoreNavEntryDecorator()` | ViewModel を、キーごとに持つ |
