@@ -43,7 +43,7 @@ class TicketSaleListViewModel(
     private val ticketSaleRepository: TicketSaleRepository,
 ) : ViewModel() {
     /**
-     * 一覧の画面に渡す状態。読み込み中（[TicketSaleListUiState.Loading]）から始まる。
+     * 一覧画面に渡す状態。読み込み中（[TicketSaleListUiState.Loading]）から始まる。
      *
      * 画面が見えなくなって 5 秒経過したら、受付と現在日時の監視を停止する。
      */
