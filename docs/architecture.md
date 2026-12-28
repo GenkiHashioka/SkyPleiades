@@ -72,6 +72,9 @@ ViewModel は、次のように作る。
 
 - 2 つの関数は、同じファイル（`<画面>Screen.kt`）に置く
 - 画面の状態は `<画面>UiState.kt`、ViewModel は `<画面>ViewModel.kt` に置く
+- 描く関数は、画面の枠（`Scaffold`）を 1 つ持つ。上のバー、画面の下のボタン、画面の下のメッセージ（Snackbar）は、この枠に入れる
+- 枠から渡される余白（`innerPadding`）を、枠の中身に付ける
+- `MainActivity` は、テーマ（`SkyPleiadesTheme`）の中で `SkyPleiadesNavigation`（3.1）を呼ぶ。枠は持たない
 - 状態を `sealed interface` で表す画面では、`when` で状態ごとに描き分け、`else` を書かない
 - 描く関数には、画面に出すものが変わる状態ごとに、プレビュー（`@Preview`）を置く。プレビューは、`<画面>Screen.kt` の中に `private` な関数で置く
 
