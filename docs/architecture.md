@@ -60,7 +60,8 @@ ViewModel は、次のように作る。
 
 - ViewModel は、使う Repository をコンストラクタで受け取る
 - アプリが裏で止められても残したい値は、`SavedStateHandle` に預ける。`SavedStateHandle` は、factory の中で `createSavedStateHandle()` で作り、ViewModel のコンストラクタに渡す
-- キーボードで打つ文字は、ViewModel の中の `TextFieldState` で持つ。文字のほかの状態は、`StateFlow` で持つ
+- キーボードで打つ文字は、ViewModel の中の `TextFieldState` で持つ。同じ画面で入力する、文字のほかの値は、`mutableStateOf` で持つ
+- 画面には、文字は `TextFieldState` のまま、ほかの状態は `StateFlow` で渡す
 - ViewModel を作る係（factory。`ViewModelProvider.Factory`）は、各 ViewModel の `companion object` に、`Factory` という名前のプロパティで置く。`viewModelFactory` と `initializer` で書く
 - factory は、作るときに使える情報（`CreationExtras`）から、`APPLICATION_KEY` でアプリ全体のオブジェクトを取り出し、`SkyPleiadesApplication` に変換する。その `appContainer` から Repository を取り出し、ViewModel のコンストラクタに渡す
 - 画面は、`viewModel(factory = <ViewModel のクラス>.Factory)` で ViewModel を受け取る。画面の中で、ViewModel のコンストラクタを直接呼ばない

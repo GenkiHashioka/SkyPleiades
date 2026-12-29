@@ -230,36 +230,112 @@ DAO は、次の操作を持つ。
 - 申込 URL の欄では、URL 用のキーボード（`KeyboardType.Uri`）を出す
 - ④〜⑪は、縦にスクロールできる。上のバーは動かさない
 
-### 4.2 入力中の値
+### 4.2 入力の ViewModel
 
-入力の ViewModel（`TicketSaleInputViewModel`）は、次の値を持つ。
+入力の ViewModel（`TicketSaleInputViewModel`）は、入力中の値を持ち、そこから画面の状態を作って、画面に渡す。
 
-| 値 | 持ち方 | 登録での始めの値 |
+```
+入力中の値 ──→ 入力の写し ─────┐
+（4.2.1）     （4.2.2）        │
+isCheckingInput ───────────────┼──→ 画面の状態 ──→ 画面
+saveStatus ────────────────────┘    （4.2.3）
+```
+
+#### 4.2.1 入力中の値
+
+| 値 | プロパティ | 型 | 登録での始めの値 | `SavedStateHandle` に預けるか | 画面から直接見えるか |
+|---|---|---|---|---|---|
+| イベント名 | `eventNameState` | `TextFieldState` | 空 | 預ける | 見える |
+| 受付の種類 | `saleTypeState` | `TextFieldState` | 空 | 預ける | 見える |
+| 推し | `oshiNameState` | `TextFieldState` | 空 | 預ける | 見える |
+| 申込 URL | `applicationUrlState` | `TextFieldState` | 空 | 預ける | 見える |
+| 受付の方式 | `saleMethod` | `SaleMethod?` | `null`（どちらも選んでいない） | 預ける | 見えない（`private`） |
+| 申込開始の日時 | `applicationStartAt` | `Instant?` | `null` | 預ける | 見えない（`private`） |
+| 締切の日時 | `applicationDeadlineAt` | `Instant?` | `null` | 預ける | 見えない（`private`） |
+| 当落発表の日時 | `resultAnnouncementAt` | `Instant?` | `null` | 預ける | 見えない（`private`） |
+| 入力を確かめ続けているか | `isCheckingInput` | `Boolean` | `false` | 預ける | 見えない（`private`） |
+| 保存の進み具合（4.4） | `saveStatus` | `SaveStatus` | 入力中（`EDITING`） | 預けない | 見えない（`private`） |
+
+イベント名、受付の種類、推し、申込 URL のほかは、Compose の状態（`mutableStateOf`）で持つ。預けるかどうかで、作り方が変わる。
+
+| 値 | 作り方 | 預けるときのキー |
 |---|---|---|
-| イベント名、受付の種類、推し、申込 URL | `TextFieldState` を 1 つずつ | 空 |
-| 受付の方式 | `StateFlow<SaleMethod?>` | `null`（どちらも選んでいない） |
-| 申込開始の日時、締切の日時、当落発表の日時 | `StateFlow<Instant?>` を 1 つずつ | `null` |
-| 入力を確かめ続けているか（`isCheckingInput`） | `StateFlow<Boolean>` | `false` |
-| 保存の進み具合（`SaveStatus`。4.4） | `StateFlow<SaveStatus>` | 入力中（`Editing`） |
+| イベント名、受付の種類、推し、申込 URL | `savedStateHandle.saveable(saver = TextFieldState.Saver)` で、`TextFieldState` を作る | プロパティの名前から自動で付く |
+| 受付の方式、申込開始の日時、締切の日時、当落発表の日時、`isCheckingInput` | `savedStateHandle.saveable` で、`mutableStateOf` を作る | プロパティの名前から自動で付く |
+| `saveStatus` | `mutableStateOf` だけで作る | — |
 
-- 保存の進み具合のほかは、すべて `SavedStateHandle` に預ける。アプリが裏で止められても、戻ったときに元の値から始める
-- 保存の進み具合は預けない。アプリが裏で止められたら、入力中から始める
+アプリが裏で止められて、戻ったときは、次の値から始める。
 
-ある時点の 8 項目の値は、入力の写し（`TicketSaleInput`）にまとめる。
+| 値 | 始める値 |
+|---|---|
+| 預けるもの | 預けた値 |
+| 預けないもの | 表の「登録での始めの値」 |
 
-| 項目 | 型 | 空のとき |
-|---|---|---|
-| `eventName`、`saleType`、`oshiName`、`applicationUrl` | `String` | `""` |
-| `saleMethod` | `SaleMethod?` | `null` |
-| `applicationStartAt`、`applicationDeadlineAt`、`resultAnnouncementAt` | `Instant?` | `null` |
+#### 4.2.2 入力の写し
 
-写しは、次の 3 つに使う。
+入力の写し（`TicketSaleInput`）は、ある時点の入力中の値を、1 つにまとめたもの。
+
+| 項目 | 型 | 元の値 | 空のときの値 |
+|---|---|---|---|
+| `eventName` | `String` | `eventNameState` の文字 | `""` |
+| `saleType` | `String` | `saleTypeState` の文字 | `""` |
+| `oshiName` | `String` | `oshiNameState` の文字 | `""` |
+| `applicationUrl` | `String` | `applicationUrlState` の文字 | `""` |
+| `saleMethod` | `SaleMethod?` | `saleMethod` の値 | `null` |
+| `applicationStartAt` | `Instant?` | `applicationStartAt` の値 | `null` |
+| `applicationDeadlineAt` | `Instant?` | `applicationDeadlineAt` の値 | `null` |
+| `resultAnnouncementAt` | `Instant?` | `resultAnnouncementAt` の値 | `null` |
+
+写しは、次の 4 つに使う。
 
 | 使うところ | 使い方 |
 |---|---|
-| 決まりを確かめる（4.3） | 写しを関数（`validateTicketSaleInput`）に渡す |
-| 保存する（4.4） | 写しを受付（`TicketSale`）に変換する |
+| 画面の状態を作る（4.2.3） | `createUiState` の中で、写しの値を画面の状態に入れる |
+| 決まりを確かめる（4.3） | 写しを `validateTicketSaleInput` に渡す |
+| 保存する（4.4） | 写しを `toTicketSale` で受付（`TicketSale`）に変換する |
 | 入力を変えたかを調べる（4.6） | 画面を開いたときの写しと、今の写しを `==` で比べる |
+
+#### 4.2.3 画面の状態
+
+画面の状態（`TicketSaleInputUiState`）は、写し、`isCheckingInput`、`saveStatus` の 3 つから作る。
+
+| 項目 | 型 | 条件 | 入れる値 |
+|---|---|---|---|
+| `saleMethod` | `SaleMethod?` | 常に | 写しの `saleMethod` |
+| `applicationStartAt` | `Instant?` | 常に | 写しの `applicationStartAt` |
+| `applicationDeadlineAt` | `Instant?` | 常に | 写しの `applicationDeadlineAt` |
+| `resultAnnouncementAt` | `Instant?` | 常に（先着を選んでいるときも） | 写しの `resultAnnouncementAt` |
+| `messages` | `TicketSaleInputMessages` | `isCheckingInput` が `false` | すべての項目が `null` の `TicketSaleInputMessages()` |
+| | | `isCheckingInput` が `true` | 写しを `validateTicketSaleInput`（4.3）に渡した結果 |
+| `saveStatus` | `SaveStatus` | 常に | `saveStatus` の値 |
+
+画面の状態は、`uiState`（`StateFlow<TicketSaleInputUiState>`）で画面に渡す。`createUiState`（4.2.4）を `snapshotFlow` で囲んで変化を見張り、`stateIn` で `StateFlow` にする。次のときに作る。
+
+| とき | 動き |
+|---|---|
+| 画面を開いたとき | そのときの値から作り、すぐに渡す |
+| 4.2.1 の表の値のどれか 1 つが変わったとき | 作り直して渡す |
+| 入力画面が見えなくなって 5 秒たったとき | 作り直すのを止める（`SharingStarted.WhileSubscribed(5_000)`） |
+| 止めたあと、入力画面が見えるようになったとき | そのときの値で作り直して渡す |
+
+#### 4.2.4 関数
+
+画面から呼ぶ関数は、次のとおり。イベント名、受付の種類、推し、申込 URL は、文字の欄が `TextFieldState` を直接書き換えるので、関数を持たない。
+
+| 関数 | 引数 | 画面から呼ぶとき | 動き |
+|---|---|---|---|
+| `updateSaleMethod` | `SaleMethod` | 抽選か先着を押した | `saleMethod` を引数の値に変える |
+| `updateApplicationStartAt` | `Instant?` | 申込開始の日時を選び終えた、または「×」を押した（`null` を渡す） | `applicationStartAt` を引数の値に変える |
+| `updateApplicationDeadlineAt` | `Instant?` | 締切の日時を選び終えた、または「×」を押した（`null` を渡す） | `applicationDeadlineAt` を引数の値に変える |
+| `updateResultAnnouncementAt` | `Instant?` | 当落発表の日時を選び終えた、または「×」を押した（`null` を渡す） | `resultAnnouncementAt` を引数の値に変える |
+| `save` | なし | 保存を押した | 4.4 |
+
+ViewModel の中だけで使う関数（`private`）は、次のとおり。
+
+| 関数 | 受け取るもの | 返すもの | 動き |
+|---|---|---|---|
+| `currentInput` | なし | `TicketSaleInput` | 今の入力中の値から、写しを作る（4.2.2 の表） |
+| `createUiState` | なし | `TicketSaleInputUiState` | `currentInput` で作った写し、`isCheckingInput`、`saveStatus` から、画面の状態を作る（4.2.3 の表） |
 
 ### 4.3 入力の決まりの知らせ方
 
@@ -283,7 +359,7 @@ DAO は、次の操作を持つ。
 | `isCheckingInput` | なるとき | メッセージ |
 |---|---|---|
 | `false` | 画面を開いたとき | 出さない |
-| `true` | 保存を押して、満たしていない決まりが 1 つでもあったとき | 8 項目のどれかが変わるたびに、下の表の決まりをすべて確かめ直す。満たしていない項目それぞれの下に出し、満たした項目からは消す |
+| `true` | 保存を押して、満たしていない決まりが 1 つでもあったとき | イベント名、受付の種類、推し、申込 URL、受付の方式、申込開始の日時、締切の日時、当落発表の日時のどれかが変わるたびに、下の表の決まりをすべて確かめ直す。満たしていない項目それぞれの下に出し、満たした項目からは消す |
 
 - `isCheckingInput` は、一度 `true` になったら、入力画面を閉じるまで `false` に戻さない
 
@@ -307,26 +383,36 @@ DAO は、次の操作を持つ。
 
 | 進み具合 | 意味 | 次に変わるとき |
 |---|---|---|
-| 入力中（`Editing`） | まだ保存していない | 保存を押して、4.3 の決まりをすべて満たしていたら、保存中になる |
-| 保存中（`Saving`） | データベースに書いている | 成功したら保存済み、失敗したら入力中になる |
-| 保存済み（`Saved`） | 書き終わった | 変わらない。画面を閉じる（4.6） |
+| 入力中（`EDITING`） | まだ保存していない | 保存を押して、4.3 の決まりをすべて満たしていたら、保存中になる |
+| 保存中（`SAVING`） | データベースに書いている | 成功したら保存済み、失敗したら入力中になる |
+| 保存済み（`SAVED`） | 書き終わった | 変わらない。画面を閉じる（4.6） |
 
-保存のボタンは、いつでも押せる。押したときの動きは、進み具合と入力で決まる。
+保存のボタンは、いつでも押せる。押すと、画面が ViewModel の `save` を呼ぶ。`save` の動きは、進み具合と入力で決まる。
 
 | 進み具合 | 4.3 の決まり | 動き |
 |---|---|---|
-| 入力中 | すべて満たしている | 保存中に変えてから、入力の写しを受付（`TicketSale`）に変換し、保存する |
-| | 満たしていないものがある | 保存しない。メッセージを出す（4.3） |
+| 入力中 | すべて満たしている | 下の「保存の順」のとおりに保存する |
+| | 満たしていないものがある | 保存しない。`isCheckingInput` を `true` に変える（メッセージが出る。4.2.3） |
 | 保存中、保存済み | 確かめない | 保存の処理を始めない（続けて 2 回押しても、登録は 1 件） |
 
-入力の写しは、次のとおりに受付に変換する。
+保存の順は、次のとおり。
+
+| 順 | すること |
+|---|---|
+| 1 | `saveStatus` を保存中（`SAVING`）に変える |
+| 2 | `currentInput` で作った写しを、`toTicketSale` で受付（`TicketSale`）に変換する |
+| 3 | `TicketSaleRepository` の `insert` に渡す（登録のとき） |
+| 4（成功） | `saveStatus` を保存済み（`SAVED`）に変える |
+| 4（失敗） | `saveStatus` を入力中（`EDITING`）に戻し、「保存できませんでした。もう一度お試しください」を出す（6 章） |
+
+`toTicketSale` は、写しを次のとおりに受付に変換する。
 
 | 項目 | 条件 | 保存する値 |
 |---|---|---|
 | イベント名、受付の種類 | 常に | 前後の空白を除いた文字 |
 | 受付の方式 | 常に | 選んだ方式 |
 | 推し、申込 URL | 空、または空白だけ | `NULL` |
-| | 上のほか | 前後の空白を除いた文字 |
+| | 空白でない文字が入っている | 前後の空白を除いた文字 |
 | 申込開始の日時、締切の日時 | 入っている | 選んだ日時 |
 | | 空 | `NULL` |
 | 当落発表の日時 | 抽選で、入っている | 選んだ日時 |
