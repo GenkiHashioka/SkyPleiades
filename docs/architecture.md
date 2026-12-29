@@ -59,6 +59,8 @@ Google のアプリ アーキテクチャ ガイド（https://developer.android.
 ViewModel は、次のように作る。
 
 - ViewModel は、使う Repository をコンストラクタで受け取る
+- アプリが裏で止められても残したい値は、`SavedStateHandle` に預ける。`SavedStateHandle` は、factory の中で `createSavedStateHandle()` で作り、ViewModel のコンストラクタに渡す
+- キーボードで打つ文字は、ViewModel の中の `TextFieldState` で持つ。文字のほかの状態は、`StateFlow` で持つ
 - ViewModel を作る係（factory。`ViewModelProvider.Factory`）は、各 ViewModel の `companion object` に、`Factory` という名前のプロパティで置く。`viewModelFactory` と `initializer` で書く
 - factory は、作るときに使える情報（`CreationExtras`）から、`APPLICATION_KEY` でアプリ全体のオブジェクトを取り出し、`SkyPleiadesApplication` に変換する。その `appContainer` から Repository を取り出し、ViewModel のコンストラクタに渡す
 - 画面は、`viewModel(factory = <ViewModel のクラス>.Factory)` で ViewModel を受け取る。画面の中で、ViewModel のコンストラクタを直接呼ばない
@@ -82,7 +84,7 @@ ViewModel は、次のように作る。
 
 - **関心の分離**：描く、状態を持つ、保存する、を別のコードに分ける。画面と ViewModel は、データベースを知らない
 - **単一の情報源（Single Source of Truth）**：受付の正しい値は、データベースにだけ置く。画面や ViewModel は、データベースから流れてきた値を表示に使う
-- **単方向データフロー（UDF）**：状態は ViewModel から画面へ、操作は画面から ViewModel へ、の一方通行にする。データを書き換えるのは、ViewModel から呼ばれた Repository だけにする
+- **単方向データフロー（UDF）**：状態は ViewModel から画面へ、操作は画面から ViewModel へ、の一方通行にする。キーボードで打つ文字だけは例外で、画面の欄が、ViewModel の `TextFieldState` を直接書き換える。保存したデータを書き換えるのは、ViewModel から呼ばれた Repository だけにする
 
 ## 2. データベースの全体
 
@@ -170,5 +172,5 @@ ViewModel は、バックスタックのキーごとに持つ。キーがバッ�
 
 | 順 | 渡すもの | 役割 |
 |---|---|---|
-| 1 | `rememberSaveableStateHolderNavEntryDecorator()` | `rememberSaveable` の値を、キーごとに持つ |
+| 1 | `rememberSaveableStateHolderNavEntryDecorator()` | `rememberSaveable` の値と、`SavedStateHandle` に預けた値を、キーごとに持つ |
 | 2 | `rememberViewModelStoreNavEntryDecorator()` | ViewModel を、キーごとに持つ |
