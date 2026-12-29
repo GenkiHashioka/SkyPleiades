@@ -2,16 +2,21 @@ package dev.genkichi.skypleiades.ui
 
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.material3.ExtendedFloatingActionButton
+import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.tooling.preview.Preview
+import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import dev.genkichi.skypleiades.data.SaleMethod
@@ -33,12 +38,14 @@ private val dateTimeFormatter = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm")
  */
 @Composable
 fun TicketSaleListRoute(
+    onAddClick: () -> Unit,
     modifier: Modifier = Modifier,
     viewModel: TicketSaleListViewModel = viewModel(factory = TicketSaleListViewModel.Factory),
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     TicketSaleListScreen(
         uiState = uiState,
+        onAddClick = onAddClick,
         modifier = modifier,
     )
 }
@@ -51,18 +58,28 @@ fun TicketSaleListRoute(
 @Composable
 fun TicketSaleListScreen(
     uiState: TicketSaleListUiState,
+    onAddClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    when (uiState) {
-        // Loadingは一瞬で終わる想定なので、何も表示しない。
-        TicketSaleListUiState.Loading -> Unit
+    Scaffold(
+        modifier = modifier,
+        floatingActionButton = {
+            ExtendedFloatingActionButton(onClick = onAddClick) {
+                Text("受付を追加")
+            }
+        },
+    ) { innerPadding ->
+        when (uiState) {
+            // Loadingは一瞬で終わる想定なので、何も表示しない。
+            TicketSaleListUiState.Loading -> Unit
 
-        is TicketSaleListUiState.Loaded -> {
-            TicketSaleList(
-                upcomingTicketSales = uiState.upcomingTicketSales,
-                endedTicketSales = uiState.endedTicketSales,
-                modifier = modifier,
-            )
+            is TicketSaleListUiState.Loaded -> {
+                TicketSaleList(
+                    upcomingTicketSales = uiState.upcomingTicketSales,
+                    endedTicketSales = uiState.endedTicketSales,
+                    modifier = Modifier.padding(innerPadding),
+                )
+            }
         }
     }
 }
@@ -90,6 +107,7 @@ private fun TicketSaleList(
     } else {
         LazyColumn(
             modifier = modifier,
+            contentPadding = PaddingValues(bottom = 88.dp),
         ) {
             if (upcomingTicketSales.isEmpty()) {
                 item {
@@ -200,6 +218,7 @@ private fun TicketSaleListScreenEmptyPreview() {
                 upcomingTicketSales = emptyList(),
                 endedTicketSales = emptyList(),
             ),
+            onAddClick = {},
         )
     }
 }
@@ -234,7 +253,8 @@ private fun TicketSaleListScreenUpcomingTicketSalesEmptyPreview() {
             uiState = TicketSaleListUiState.Loaded(
                 upcomingTicketSales = emptyList(),
                 endedTicketSales = listOf(endedTicketSale1, endedTicketSale2, endedTicketSale3),
-            )
+            ),
+            onAddClick = {},
         )
     }
 }
@@ -281,7 +301,8 @@ private fun TicketSaleListScreenUpcomingAndEndedPreview() {
                     upcomingTicketSale3
                 ),
                 endedTicketSales = listOf(endedTicketSale1),
-            )
+            ),
+            onAddClick = {},
         )
     }
 }
