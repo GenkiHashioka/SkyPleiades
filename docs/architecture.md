@@ -74,6 +74,7 @@ ViewModel は、次のように作る。
 
 - 2 つの関数は、同じファイル（`<画面>Screen.kt`）に置く
 - 画面の状態は `<画面>UiState.kt`、ViewModel は `<画面>ViewModel.kt` に置く
+- 画面を移るきっかけになる結果（保存できたなど）は、ViewModel の状態で伝える。ViewModel とつなぐ関数が、その状態を `LaunchedEffect` で見て、引数の関数（`onSaved` など）を呼ぶ
 - 描く関数は、画面の枠（`Scaffold`）を 1 つ持つ。上のバー、画面の下のボタン、画面の下のメッセージ（Snackbar）は、この枠に入れる
 - 枠から渡される余白（`innerPadding`）を、枠の中身に付ける
 - `MainActivity` は、テーマ（`SkyPleiadesTheme`）の中で `SkyPleiadesNavigation`（3.1）を呼ぶ。枠は持たない
