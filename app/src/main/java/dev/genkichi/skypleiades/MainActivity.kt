@@ -4,7 +4,7 @@ import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
-import dev.genkichi.skypleiades.ui.TicketSaleListRoute
+import dev.genkichi.skypleiades.ui.SkyPleiadesNavigation
 import dev.genkichi.skypleiades.ui.theme.SkyPleiadesTheme
 
 class MainActivity : ComponentActivity() {
@@ -13,7 +13,7 @@ class MainActivity : ComponentActivity() {
         enableEdgeToEdge()
         setContent {
             SkyPleiadesTheme {
-                TicketSaleListRoute(onAddClick = {})
+                SkyPleiadesNavigation()
             }
         }
     }
