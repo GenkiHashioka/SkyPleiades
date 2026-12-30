@@ -1,10 +1,6 @@
 package dev.genkichi.skypleiades.ui
 
-import androidx.compose.foundation.layout.padding
-import androidx.compose.material3.Scaffold
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.ui.Modifier
 import androidx.lifecycle.viewmodel.navigation3.rememberViewModelStoreNavEntryDecorator
 import androidx.navigation3.runtime.NavKey
 import androidx.navigation3.runtime.entryProvider
@@ -33,6 +29,14 @@ data class TicketSaleInputKey(val ticketSaleId: Long?) : NavKey
 @Composable
 fun SkyPleiadesNavigation() {
     val backStack = rememberNavBackStack(TicketSaleListKey)
+
+    /** 1 つ前の画面に戻る。最後の 1 つは消さず、バックスタックを空にしない */
+    fun navigateBack() {
+        if (backStack.size > 1) {
+            backStack.removeLastOrNull()
+        }
+    }
+
     NavDisplay(
         backStack = backStack,
         // 渡したリストで既定の値が置き換わるので、既定の1つ目の値も追加する。（rememberSaveableStateHolderNavEntryDecorator()）
@@ -46,12 +50,14 @@ fun SkyPleiadesNavigation() {
             }
 
             entry<TicketSaleInputKey> {
-                Scaffold { innerPadding ->
-                    Text(
-                        text = "入力画面（仮）",
-                        modifier = Modifier.padding(innerPadding)
-                    )
-                }
+                TicketSaleInputRoute(
+                    onSaved = {
+                        navigateBack()
+                    },
+                    onBack = {
+                        navigateBack()
+                    },
+                )
             }
         }
     )
