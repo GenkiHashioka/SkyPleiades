@@ -254,7 +254,7 @@ saveStatus ────────────────────┘    �
 | 締切の日時 | `applicationDeadlineAt` | `Instant?` | `null` | 預ける | 見えない（`private`） |
 | 当落発表の日時 | `resultAnnouncementAt` | `Instant?` | `null` | 預ける | 見えない（`private`） |
 | 入力を確かめ続けているか | `isCheckingInput` | `Boolean` | `false` | 預ける | 見えない（`private`） |
-| 保存の進み具合（4.4） | `saveStatus` | `SaveStatus` | 入力中（`EDITING`） | 預けない | 見えない（`private`） |
+| 保存の進み具合（4.4） | `saveStatus` | `SaveStatus` | `EDITING` | 預けない | 見えない（`private`） |
 
 イベント名、受付の種類、推し、申込 URL のほかは、Compose の状態（`mutableStateOf`）で持つ。預けるかどうかで、作り方が変わる。
 
@@ -329,6 +329,7 @@ saveStatus ────────────────────┘    �
 | `updateApplicationDeadlineAt` | `Instant?` | 締切の日時を選び終えた、または「×」を押した（`null` を渡す） | `applicationDeadlineAt` を引数の値に変える |
 | `updateResultAnnouncementAt` | `Instant?` | 当落発表の日時を選び終えた、または「×」を押した（`null` を渡す） | `resultAnnouncementAt` を引数の値に変える |
 | `save` | なし | 保存を押した | 4.4 |
+| `clearSaveFailure` | なし | 保存に失敗したメッセージが消えた | `saveStatus` が `FAILED` の場合、`EDITING` に変える。ほかの値の場合、何もしない |
 
 ViewModel の中だけで使う関数（`private`）は、次のとおり。
 
@@ -379,31 +380,51 @@ ViewModel の中だけで使う関数（`private`）は、次のとおり。
 
 ### 4.4 保存を押したとき
 
-保存の進み具合（`SaveStatus`）は、次の 3 つとする。
+保存の進み具合（`saveStatus`）の値（`SaveStatus`）は、次のとおりとする。
 
-| 進み具合 | 意味 | 次に変わるとき |
+| 値 | 意味 | 次に変わるとき |
 |---|---|---|
-| 入力中（`EDITING`） | まだ保存していない | 保存を押して、4.3 の決まりをすべて満たしていたら、保存中になる |
-| 保存中（`SAVING`） | データベースに書いている | 成功したら保存済み、失敗したら入力中になる |
-| 保存済み（`SAVED`） | 書き終わった | 変わらない。画面を閉じる（4.6） |
+| `EDITING` | 入力中。まだ保存していない | 保存を押して、4.3 の決まりをすべて満たしている場合、`SAVING` になる |
+| `SAVING` | 保存中。データベースに書いている | 成功したら `SAVED`、失敗したら `FAILED` になる |
+| `FAILED` | 保存失敗。メッセージをまだ出し終えていない。入力は続けられる | メッセージが消えたら、`EDITING` になる。メッセージが消える前に保存を押して、4.3 の決まりをすべて満たしている場合、`SAVING` になる |
+| `SAVED` | 保存済み。書き終わった | 変わらない。画面を閉じる（4.6） |
 
-保存のボタンは、いつでも押せる。押すと、画面が ViewModel の `save` を呼ぶ。`save` の動きは、進み具合と入力で決まる。
+保存のボタンは、いつでも押せる。押すと、画面が ViewModel の `save` を呼ぶ。`save` の動きは、`saveStatus` と入力で決まる。
 
-| 進み具合 | 4.3 の決まり | 動き |
+| `saveStatus` | 4.3 の決まり | 動き |
 |---|---|---|
-| 入力中 | すべて満たしている | 下の「保存の順」のとおりに保存する |
+| `EDITING`、`FAILED` | すべて満たしている | 下の「保存の順」のとおりに保存する |
 | | 満たしていないものがある | 保存しない。`isCheckingInput` を `true` に変える（メッセージが出る。4.2.3） |
-| 保存中、保存済み | 確かめない | 保存の処理を始めない（続けて 2 回押しても、登録は 1 件） |
+| `SAVING`、`SAVED` | 確かめない | 保存の処理を始めない（続けて 2 回押しても、登録は 1 件） |
+
+- 「すべて満たしている」は、今の写しを `validateTicketSaleInput`（4.3）に渡した結果が、すべての項目が `null` の `TicketSaleInputMessages()` と等しい（`==`）こととする
 
 保存の順は、次のとおり。
 
-| 順 | すること |
+| 順 | 動かす場所 | すること |
+|---|---|---|
+| 1 | `viewModelScope.launch` の前 | `saveStatus` を `SAVING` に変える |
+| 2 | `viewModelScope.launch` の前 | `currentInput` で作った写しを、`toTicketSale` で受付（`TicketSale`）に変換する |
+| 3 | `viewModelScope.launch` の中 | `TicketSaleRepository` の `insert` に渡す（登録のとき） |
+| 4 | `viewModelScope.launch` の中 | `insert` の結果で、下の表のとおりに動く |
+
+| `insert` の結果 | 動き |
 |---|---|
-| 1 | `saveStatus` を保存中（`SAVING`）に変える |
-| 2 | `currentInput` で作った写しを、`toTicketSale` で受付（`TicketSale`）に変換する |
-| 3 | `TicketSaleRepository` の `insert` に渡す（登録のとき） |
-| 4（成功） | `saveStatus` を保存済み（`SAVED`）に変える |
-| 4（失敗） | `saveStatus` を入力中（`EDITING`）に戻し、「保存できませんでした。もう一度お試しください」を出す（6 章） |
+| 成功した | `saveStatus` を `SAVED` に変える |
+| 取り消された（`CancellationException`）。保存中に入力画面が閉じられたときなど | `saveStatus` を変えず、例外を投げ直す |
+| ほかの例外（`Exception`）が投げられた | 例外を `Log.e` でログに残し、`saveStatus` を `FAILED` に変える |
+
+- ログのタグは `TicketSaleInputViewModel`、メッセージは「受付を保存できなかった」とする
+- 例外を捕捉するのは、`insert` だけにする。`toTicketSale` の例外は捕捉しない（異常終了）
+
+保存に失敗したメッセージは、描く関数（`TicketSaleInputScreen`）が、画面の状態の `saveStatus` を `LaunchedEffect` で見て出す。
+
+| とき | 動き |
+|---|---|
+| `saveStatus` が `FAILED` になった | 画面の下のメッセージ（Snackbar）で「保存できませんでした。もう一度お試しください」を出す。ボタンは付けない。短い時間（`SnackbarDuration.Short`）で消す |
+| メッセージが消えた | ViewModel の `clearSaveFailure`（4.2.4）を呼ぶ |
+| メッセージが出ているあいだに、画面を回転した | 同じメッセージを、もう一度出す |
+| メッセージが出ているあいだに保存を押し、`saveStatus` が `SAVING` になった | メッセージを消す |
 
 `toTicketSale` は、写しを次のとおりに受付に変換する。
 
@@ -475,7 +496,7 @@ ViewModel の中だけで使う関数（`private`）は、次のとおり。
 
 | 起きること | 起きる場面の例 | 動き | メッセージ |
 |---|---|---|---|
-| 保存に失敗する | 端末の空き容量がない | 入力画面に残る。入れた内容はそのまま | 保存できませんでした。もう一度お試しください |
+| 保存に失敗する | 端末の空き容量がない | 入力画面に残る。入れた内容はそのまま（4.4） | 保存できませんでした。もう一度お試しください |
 | 削除に失敗する | 端末の空き容量がない | 詳細画面に残る | 削除できませんでした。もう一度お試しください |
 | 受付の読み込みに失敗する（一覧、詳細、編集） | データベースのファイルが壊れている | 例外を捕捉しない（異常終了） | なし |
 | 申込ページを開けない | ブラウザが入っていない、URL の形が正しくない | 詳細画面に残る | 申込ページを開けませんでした |
