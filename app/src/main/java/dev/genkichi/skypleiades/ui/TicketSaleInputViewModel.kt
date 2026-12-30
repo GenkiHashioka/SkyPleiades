@@ -1,5 +1,6 @@
 package dev.genkichi.skypleiades.ui
 
+import android.util.Log
 import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -18,9 +19,11 @@ import androidx.lifecycle.viewmodel.viewModelFactory
 import dev.genkichi.skypleiades.SkyPleiadesApplication
 import dev.genkichi.skypleiades.data.SaleMethod
 import dev.genkichi.skypleiades.data.TicketSaleRepository
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.launch
 import kotlin.time.Instant
 
 /**
@@ -104,6 +107,50 @@ class TicketSaleInputViewModel(
     /** 当落発表の日時を [newResultAnnouncementAt] に変更する。 `null` で空に戻す。 */
     fun updateResultAnnouncementAt(newResultAnnouncementAt: Instant?) {
         resultAnnouncementAt = newResultAnnouncementAt
+    }
+
+    /**
+     * 保存処理。
+     *
+     * 決まりを満たしていれば保存し、満たしていなければメッセージを出す。保存中と保存済みであれば、保存処理を開始せずに終了する。
+     */
+    fun save() {
+        if (saveStatus == SaveStatus.SAVING || saveStatus == SaveStatus.SAVED) return
+
+        val ticketSaleInput = currentInput()
+
+        if (validateTicketSaleInput(ticketSaleInput) != TicketSaleInputMessages()) {
+            isCheckingInput = true
+            return
+        }
+
+        saveStatus = SaveStatus.SAVING
+
+        val ticketSale = ticketSaleInput.toTicketSale()
+        viewModelScope.launch {
+            try {
+                ticketSaleRepository.insert(ticketSale)
+                saveStatus = SaveStatus.SAVED
+            } catch (cancellationException: CancellationException) {
+                // coroutine取消時の合図のため、失敗として扱わずに投げ直す。
+                throw cancellationException
+            } catch (exception: Exception) {
+                Log.e("TicketSaleInputViewModel", "受付を保存できなかった", exception)
+                saveStatus = SaveStatus.FAILED
+            }
+        }
+    }
+
+    /**
+     * 保存に失敗したことを、画面で知らせ終えたときに呼び出す。
+     *
+     * [saveStatus] が `FAILED` の場合だけ、 `EDITING` に戻す。
+     * 知らせている間に次の保存が始まっていたら、 `SAVING` のまま変更しない。
+     */
+    fun clearSaveFailure() {
+        if (saveStatus == SaveStatus.FAILED) {
+            saveStatus = SaveStatus.EDITING
+        }
     }
 
     /** 今の入力中の値から、画面の状態を作成する。 */

@@ -7,8 +7,13 @@ import kotlin.time.Instant
 enum class SaveStatus {
     /** 入力中。まだ保存していない。 */
     EDITING,
+
     /** 保存中。 */
     SAVING,
+
+    /** 保存失敗。メッセージをまだ出し終えていない。 */
+    FAILED,
+
     /** 保存済み。 */
     SAVED,
 }
