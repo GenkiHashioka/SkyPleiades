@@ -79,6 +79,22 @@ class TicketSaleInputViewModel(
     private var saveStatus: SaveStatus by mutableStateOf(SaveStatus.EDITING)
 
     /**
+     * 画面を開いた時の入力の写し。入力を変えたかどうかを調べるために、今の写しと比べる。
+     * 登録では、全て空にする。
+     * アプリが裏で止められた後は入力中の値が戻っているので、 [currentInput] からは作らない。
+     */
+    private val initialInput = TicketSaleInput(
+        eventName = "",
+        saleType = "",
+        oshiName = "",
+        applicationUrl = "",
+        saleMethod = null,
+        applicationStartAt = null,
+        applicationDeadlineAt = null,
+        resultAnnouncementAt = null,
+    )
+
+    /**
      * 入力画面に渡す状態。入力中の値が変わるたびに、作り直す。
      *
      * 画面が見えなくなって 5 秒経過したら、作り直すのを停止する。
@@ -164,6 +180,7 @@ class TicketSaleInputViewModel(
             resultAnnouncementAt = input.resultAnnouncementAt,
             messages = if (isCheckingInput) validateTicketSaleInput(input) else TicketSaleInputMessages(),
             saveStatus = saveStatus,
+            isInputChanged = input != initialInput
         )
     }
 

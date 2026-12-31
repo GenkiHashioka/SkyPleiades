@@ -30,4 +30,5 @@ data class TicketSaleInputUiState(
     val resultAnnouncementAt: Instant?,
     val messages: TicketSaleInputMessages,
     val saveStatus: SaveStatus,
+    val isInputChanged: Boolean,
 )

@@ -1,5 +1,6 @@
 package dev.genkichi.skypleiades.ui
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -16,6 +17,7 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.text.input.TextFieldLineLimits
 import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.DatePicker
 import androidx.compose.material3.DatePickerDialog
 import androidx.compose.material3.Icon
@@ -99,7 +101,7 @@ fun TicketSaleInputRoute(
         onResultAnnouncementAtChange = viewModel::updateResultAnnouncementAt,
         onSaveClick = viewModel::save,
         onSaveFailureShown = viewModel::clearSaveFailure,
-        onBackClick = onBack,
+        onBack = onBack,
         modifier = modifier,
     )
 }
@@ -122,10 +124,11 @@ fun TicketSaleInputScreen(
     onResultAnnouncementAtChange: (Instant?) -> Unit,
     onSaveClick: () -> Unit,
     onSaveFailureShown: () -> Unit,
-    onBackClick: () -> Unit,
+    onBack: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val snackbarHostState = remember { SnackbarHostState() }
+    var isDiscardDialogOpen by rememberSaveable { mutableStateOf(false) }
 
     LaunchedEffect(uiState.saveStatus) {
         if (uiState.saveStatus == SaveStatus.FAILED) {
@@ -136,12 +139,35 @@ fun TicketSaleInputScreen(
             onSaveFailureShown()
         }
     }
+
+    BackHandler(enabled = uiState.isInputChanged) {
+        isDiscardDialogOpen = true
+    }
+
+    if (isDiscardDialogOpen) {
+        DiscardInputDialog(
+            onConfirm = {
+                isDiscardDialogOpen = false
+                onBack()
+            },
+            onDismiss = {
+                isDiscardDialogOpen = false
+            },
+        )
+    }
+
     Scaffold(
         modifier = modifier.imePadding(),
         topBar = {
             TopAppBar(
                 navigationIcon = {
-                    IconButton(onClick = onBackClick) {
+                    IconButton(onClick = {
+                        if (uiState.isInputChanged) {
+                            isDiscardDialogOpen = true
+                        } else {
+                            onBack()
+                        }
+                    }) {
                         Icon(
                             painter = painterResource(R.drawable.ic_arrow_back),
                             contentDescription = "戻る",
@@ -540,6 +566,36 @@ private fun DateTimePickerDialog(
     }
 }
 
+/**
+ * 入力した内容を破棄して戻るかを確かめるダイアログ。
+ *
+ * 「破棄」をタップしたら [onConfirm] を、「キャンセル」や外側をタップしたとき、戻る操作をしたときは [onDismiss] を呼び出す。
+ */
+@Composable
+private fun DiscardInputDialog(
+    onConfirm: () -> Unit,
+    onDismiss: () -> Unit,
+) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        text = { Text(text = "入力した内容を破棄しますか") },
+        confirmButton = {
+            TextButton(
+                onClick = onConfirm
+            ) {
+                Text(text = "破棄")
+            }
+        },
+        dismissButton = {
+            TextButton(
+                onClick = onDismiss
+            ) {
+                Text(text = "キャンセル")
+            }
+        },
+    )
+}
+
 @Preview(showBackground = true)
 @Composable
 private fun TicketSaleInputScreenEmptyPreview() {
@@ -552,6 +608,7 @@ private fun TicketSaleInputScreenEmptyPreview() {
                 resultAnnouncementAt = null,
                 messages = TicketSaleInputMessages(),
                 saveStatus = SaveStatus.EDITING,
+                isInputChanged = false,
             ),
             eventNameState = TextFieldState(),
             saleTypeState = TextFieldState(),
@@ -563,7 +620,7 @@ private fun TicketSaleInputScreenEmptyPreview() {
             onResultAnnouncementAtChange = {},
             onSaveClick = {},
             onSaveFailureShown = {},
-            onBackClick = {},
+            onBack = {},
         )
     }
 }
@@ -585,6 +642,7 @@ private fun TicketSaleInputScreenMessagesPreview() {
                     saleMethodMessage = "受付の方式を選んでください",
                 ),
                 saveStatus = SaveStatus.EDITING,
+                isInputChanged = false,
             ),
             eventNameState = TextFieldState(),
             saleTypeState = TextFieldState(),
@@ -596,7 +654,7 @@ private fun TicketSaleInputScreenMessagesPreview() {
             onResultAnnouncementAtChange = {},
             onSaveClick = {},
             onSaveFailureShown = {},
-            onBackClick = {},
+            onBack = {},
         )
     }
 }
@@ -613,6 +671,7 @@ private fun TicketSaleInputScreenFirstComePreview() {
                 resultAnnouncementAt = null,
                 messages = TicketSaleInputMessages(),
                 saveStatus = SaveStatus.EDITING,
+                isInputChanged = true,
             ),
             eventNameState = TextFieldState(),
             saleTypeState = TextFieldState(),
@@ -624,7 +683,7 @@ private fun TicketSaleInputScreenFirstComePreview() {
             onResultAnnouncementAtChange = {},
             onSaveClick = {},
             onSaveFailureShown = {},
-            onBackClick = {},
+            onBack = {},
         )
     }
 }
