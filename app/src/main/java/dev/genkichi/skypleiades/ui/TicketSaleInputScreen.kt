@@ -25,6 +25,9 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SnackbarDuration
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TextFieldLabelPosition
@@ -38,6 +41,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -94,6 +98,7 @@ fun TicketSaleInputRoute(
         onApplicationDeadlineAtChange = viewModel::updateApplicationDeadlineAt,
         onResultAnnouncementAtChange = viewModel::updateResultAnnouncementAt,
         onSaveClick = viewModel::save,
+        onSaveFailureShown = viewModel::clearSaveFailure,
         onBackClick = onBack,
         modifier = modifier,
     )
@@ -116,10 +121,23 @@ fun TicketSaleInputScreen(
     onApplicationDeadlineAtChange: (Instant?) -> Unit,
     onResultAnnouncementAtChange: (Instant?) -> Unit,
     onSaveClick: () -> Unit,
+    onSaveFailureShown: () -> Unit,
     onBackClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    val snackbarHostState = remember { SnackbarHostState() }
+
+    LaunchedEffect(uiState.saveStatus) {
+        if (uiState.saveStatus == SaveStatus.FAILED) {
+            snackbarHostState.showSnackbar(
+                message = "保存できませんでした。もう一度お試しください",
+                duration = SnackbarDuration.Short,
+            )
+            onSaveFailureShown()
+        }
+    }
     Scaffold(
+        modifier = modifier.imePadding(),
         topBar = {
             TopAppBar(
                 navigationIcon = {
@@ -140,7 +158,7 @@ fun TicketSaleInputScreen(
                 },
             )
         },
-        modifier = modifier.imePadding()
+        snackbarHost = { SnackbarHost(hostState = snackbarHostState) },
     ) { innerPadding ->
         Column(
             modifier = Modifier
@@ -544,6 +562,7 @@ private fun TicketSaleInputScreenEmptyPreview() {
             onApplicationDeadlineAtChange = {},
             onResultAnnouncementAtChange = {},
             onSaveClick = {},
+            onSaveFailureShown = {},
             onBackClick = {},
         )
     }
@@ -576,6 +595,7 @@ private fun TicketSaleInputScreenMessagesPreview() {
             onApplicationDeadlineAtChange = {},
             onResultAnnouncementAtChange = {},
             onSaveClick = {},
+            onSaveFailureShown = {},
             onBackClick = {},
         )
     }
@@ -603,6 +623,7 @@ private fun TicketSaleInputScreenFirstComePreview() {
             onApplicationDeadlineAtChange = {},
             onResultAnnouncementAtChange = {},
             onSaveClick = {},
+            onSaveFailureShown = {},
             onBackClick = {},
         )
     }
