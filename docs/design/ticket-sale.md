@@ -220,9 +220,9 @@ DAO は、次の操作を持つ。
 | ④ | イベント名 | `eventName` | 文字の欄（4.1.2） | 常に | 常に |
 | ⑤ | 受付の種類 | `saleType` | 文字の欄（4.1.2） | 常に | 常に |
 | ⑥ | 受付の方式 | `saleMethod` | 抽選と先着のラジオボタン（4.1.3） | 常に | 常に |
-| ⑦ | 申込開始の日時 | `applicationStartAt` | 日時の欄（4.5） | 常に | 先着を選んでいる |
-| ⑧ | 締切の日時 | `applicationDeadlineAt` | 日時の欄（4.5） | 常に | 抽選を選んでいる |
-| ⑨ | 当落発表の日時 | `resultAnnouncementAt` | 日時の欄（4.5） | 抽選を選んでいる、または方式を選んでいない | 付けない |
+| ⑦ | 申込開始の日時 | `applicationStartAt` | 日時の欄（4.5.1） | 常に | 先着を選んでいる |
+| ⑧ | 締切の日時 | `applicationDeadlineAt` | 日時の欄（4.5.1） | 常に | 抽選を選んでいる |
+| ⑨ | 当落発表の日時 | `resultAnnouncementAt` | 日時の欄（4.5.1） | 抽選を選んでいる、または方式を選んでいない | 付けない |
 | ⑩ | 推し | `oshiName` | 文字の欄（4.1.2） | 常に | 付けない |
 | ⑪ | 申込 URL | `applicationUrl` | 文字の欄（4.1.2） | 常に | 付けない |
 
@@ -239,6 +239,7 @@ DAO は、次の操作を持つ。
 | `text` | `String` | 見出しの文字 |
 | `isRequired` | `Boolean` | 「必須」を付けるか |
 | `modifier` | `Modifier` | 既定の値は `Modifier` |
+| `color` | `Color` | 見出しの色。既定の値は `Color.Unspecified`（置いた場所の色になる） |
 
 `Row` を 1 つ置き、次のとおりに渡す。
 
@@ -251,7 +252,7 @@ DAO は、次の操作を持つ。
 
 | 順 | 部品 | 条件 | 文字 | 文字の大きさ（`style`） | 色（`color`） |
 |---|---|---|---|---|---|
-| 1 | `Text` | 常に | 受け取った `text` | `bodySmall` | 指定しない |
+| 1 | `Text` | 常に | 受け取った `text` | `bodySmall` | 受け取った `color` |
 | 2 | `Text` | `isRequired` が `true` | 必須 | `bodySmall` | `primary` |
 
 #### 4.1.2 文字の欄（`InputTextField`）
@@ -307,9 +308,9 @@ DAO は、次の操作を持つ。
 
 | 順 | 部品 | 条件 | 内容 |
 |---|---|---|---|
-| 1 | `InputLabel`（4.1.1） | 常に | `text` に「受付の方式」、`isRequired` に `true` を渡す |
+| 1 | `InputLabel`（4.1.1） | 常に | `text` に「受付の方式」、`isRequired` に `true` を渡す。`modifier` は `padding(start = 4.dp)`。`color` は、`message` が `null` の場合は `onSurfaceVariant`、`null` でない場合は `error` |
 | 2 | `Row` | 常に | 選択肢を、抽選、先着の順に横に並べる。`modifier` に `selectableGroup()`、`horizontalArrangement` に `Arrangement.spacedBy(16.dp)` を渡す |
-| 3 | `Text` | `message` が `null` でない | `message` を出す。文字の大きさは `bodySmall`、色は `error` |
+| 3 | `Text` | `message` が `null` でない | `message` を出す。文字の大きさは `bodySmall`、色は `error`。`modifier` は `padding(start = 16.dp)` |
 
 選択肢 1 つは、次の `Row` で作る。
 
@@ -380,9 +381,9 @@ DAO は、次の操作を持つ。
 | 1 | `InputTextField` | イベント名 | `eventNameState` | `true` | `eventNameMessage` |
 | 2 | `InputTextField` | 受付の種類 | `saleTypeState` | `true` | `saleTypeMessage` |
 | 3 | `SaleMethodField` | — | `uiState.saleMethod` | — | `saleMethodMessage` |
-| 4 | 日時の欄（4.5） | 申込開始の日時 | `uiState.applicationStartAt` | `uiState.saleMethod` が `FIRST_COME` の場合は `true` | `applicationStartAtMessage` |
-| 5 | 日時の欄（4.5） | 締切の日時 | `uiState.applicationDeadlineAt` | `uiState.saleMethod` が `LOTTERY` の場合は `true` | `applicationDeadlineAtMessage` |
-| 6 | 日時の欄（4.5）。`uiState.saleMethod` が `FIRST_COME` の場合は置かない | 当落発表の日時 | `uiState.resultAnnouncementAt` | `false` | `resultAnnouncementAtMessage` |
+| 4 | `DateTimeField`（4.5.1）。`onValueChange` に `onApplicationStartAtChange` を渡す | 申込開始の日時 | `uiState.applicationStartAt` | `uiState.saleMethod` が `FIRST_COME` の場合は `true` | `applicationStartAtMessage` |
+| 5 | `DateTimeField`（4.5.1）。`onValueChange` に `onApplicationDeadlineAtChange` を渡す | 締切の日時 | `uiState.applicationDeadlineAt` | `uiState.saleMethod` が `LOTTERY` の場合は `true` | `applicationDeadlineAtMessage` |
+| 6 | `DateTimeField`（4.5.1）。`onValueChange` に `onResultAnnouncementAtChange` を渡す。`uiState.saleMethod` が `FIRST_COME` の場合は置かない | 当落発表の日時 | `uiState.resultAnnouncementAt` | `false` | `resultAnnouncementAtMessage` |
 | 7 | `InputTextField` | 推し | `oshiNameState` | `false` | `null` |
 | 8 | `InputTextField`。`keyboardOptions` に `KeyboardOptions(keyboardType = KeyboardType.Uri)` を渡す | 申込 URL | `applicationUrlState` | `false` | `null` |
 
@@ -641,20 +642,124 @@ ViewModel の中だけで使う関数（`private`）は、次のとおり。
 | | 抽選で、空 | `NULL` |
 | | 先着 | `NULL` |
 
-### 4.5 日時の入れ方と、方式の切り替え
+### 4.5 日時の欄
+
+#### 4.5.1 日時の欄（`DateTimeField`）
+
+公開範囲：`private`（`TicketSaleInputScreen.kt` の中だけで使う）
 
 ```
-締切の日時
+締切の日時  必須
 [ 2027-01-20 23:59      × ]
+抽選では、締切の日時が必要です
 ```
 
-| 欄の状態 | 出す文字 | 「×」 | 欄を押したとき | 「×」を押したとき |
-|---|---|---|---|---|
-| 空 | 選ぶ | 出さない | 日付を選ぶダイアログ（`DatePicker`）を、今日から始めて出す | — |
-| 入っている | 端末のタイムゾーンで見た日時を、2.2 の⑥と同じ形で出す | 出す | 日付を選ぶダイアログを、入っている日時から始めて出す | 空に戻す |
+| 受け取るもの | 型 | 意味 |
+|---|---|---|
+| `value` | `Instant?` | 入っている日時。空のときは `null` |
+| `label` | `String` | 見出しの文字 |
+| `isRequired` | `Boolean` | 「必須」を付けるか |
+| `message` | `String?` | 枠の下に出すメッセージ。ないときは `null` |
+| `onValueChange` | `(Instant?) -> Unit` | 日時が決まったときに、その日時を渡して呼ぶ。「×」を押したときに、`null` を渡して呼ぶ |
+| `modifier` | `Modifier` | 既定の値は `Modifier` |
 
-- 日付を決めると、続けて時刻を選ぶダイアログ（`TimePicker`）が出る
-- 日付と時刻の両方を選び終えたら、欄に入れる。途中で閉じたら、欄は元のままにする
+| 中で持つ値 | 型 | 始めの値 | 持ち方 |
+|---|---|---|---|
+| `isDialogOpen`（ダイアログが開いているか） | `Boolean` | `false` | `rememberSaveable` |
+
+`Column` を 1 つ置き、受け取った `modifier` を渡す。中に、上から順に置く。
+
+| 順 | 部品 | 条件 | 内容 |
+|---|---|---|---|
+| 1 | `InputLabel`（4.1.1） | 常に | `text` に `label`、`isRequired` に `isRequired` を渡す。`modifier` は `padding(start = 4.dp, bottom = 4.dp)`。`color` は、`message` が `null` の場合は `onSurfaceVariant`、`null` でない場合は `error` |
+| 2 | `Row`（枠） | 常に | 下の表のとおりに作る |
+| 3 | `Text` | `message` が `null` でない | `message` を出す。文字の大きさは `bodySmall`、色は `error`。`modifier` は `padding(start = 16.dp, top = 4.dp)` |
+
+枠の `Row` には、次のとおりに渡す。
+
+| `Row` の引数 | 渡すもの |
+|---|---|
+| `modifier` | 下の表のものを、この順に付けたもの |
+| `verticalAlignment` | `Alignment.CenterVertically` |
+
+| 順 | `modifier` に付けるもの | 役割 |
+|---|---|---|
+| 1 | `fillMaxWidth()` | 画面の幅いっぱいにする |
+| 2 | `heightIn(min = 56.dp)` | 文字の欄と同じ高さにする |
+| 3 | `clip(OutlinedTextFieldDefaults.shape)` | 押したときの色の広がりを、枠の角の丸みに合わせる |
+| 4 | `border` | 太さは `1.dp`、形は `OutlinedTextFieldDefaults.shape`。色は、`message` が `null` の場合は `outline`、`null` でない場合は `error` |
+| 5 | `clickable` | 押したら `isDialogOpen` を `true` に変える。`role` は `Role.Button`、`onClickLabel` は `label` の後ろに「を選ぶ」を付けた文字 |
+| 6 | `padding(start = 16.dp)` | 枠と文字のあいだを空ける |
+
+枠の `Row` の中に、左から順に置く。
+
+| 順 | 部品 | 条件 | 内容 |
+|---|---|---|---|
+| 1 | `Text` | `value` が `null` でない | 端末のタイムゾーンで見た日時を、`formatDateTime` で 2.2 の⑥と同じ形にして出す。`modifier` は `weight(1f)` |
+| | | `value` が `null` | 「選ぶ」を出す。色は `onSurfaceVariant`。`modifier` は `weight(1f)` |
+| 2 | `IconButton` | `value` が `null` でない | 押したら、`null` を渡して `onValueChange` を呼ぶ。中に `Icon` を置き、画像は `R.drawable.ic_close`、`contentDescription` は `label` の後ろに「を空にする」を付けた文字 |
+
+`isDialogOpen` が `true` の場合、`DateTimePickerDialog`（4.5.2）を出し、次のとおりに渡す。
+
+| `DateTimePickerDialog` の引数 | 渡すもの |
+|---|---|
+| `initialValue` | `value` |
+| `onConfirm` | 受け取った日時を渡して `onValueChange` を呼び、`isDialogOpen` を `false` に変える |
+| `onDismiss` | `isDialogOpen` を `false` に変える |
+
+#### 4.5.2 日時を選ぶダイアログ（`DateTimePickerDialog`）
+
+公開範囲：`private`（`TicketSaleInputScreen.kt` の中だけで使う）
+
+```
+日付のダイアログ ──（次へ）──→ 時刻のダイアログ ──（決定）──→ onConfirm
+      └（閉じる）→ onDismiss         └（閉じる）→ onDismiss
+```
+
+| 受け取るもの | 型 | 意味 |
+|---|---|---|
+| `initialValue` | `Instant?` | 始めに選んでおく日時。空の欄では `null` |
+| `onConfirm` | `(Instant) -> Unit` | 日付と時刻の両方が決まったときに、その日時を渡して呼ぶ |
+| `onDismiss` | `() -> Unit` | 途中で閉じたときに呼ぶ |
+
+| 中で持つ値 | 型 | 始めの値 | 持ち方 |
+|---|---|---|---|
+| `selectedDate`（先に決めた日付） | `LocalDate?` | `null` | `rememberSaveable` |
+
+始めに選んでおく日付と時刻は、次のとおり。タイムゾーンは、端末のもの（`ZoneId.systemDefault()`）を使う。
+
+| `initialValue` | 日付 | 時刻 |
+|---|---|---|
+| `null` | 今日 | 0:00 |
+| `null` でない | `initialValue` の日付 | `initialValue` の時刻 |
+
+`selectedDate` で、出すダイアログを決める。
+
+| `selectedDate` | 出すもの |
+|---|---|
+| `null` | 日付のダイアログ（`DatePickerDialog`） |
+| `null` でない | 時刻のダイアログ（`TimePickerDialog`） |
+
+日付のダイアログには、次のとおりに渡す。状態（`datePickerState`）は、`rememberDatePickerState` の `LocalDate` を受け取る形で作る。
+
+| `DatePickerDialog` の引数 | 渡すもの |
+|---|---|
+| `onDismissRequest` | `onDismiss` |
+| `confirmButton` | 「次へ」の `TextButton`。押したら、`datePickerState.getSelectedDate()` を `selectedDate` に入れる。`getSelectedDate()` が `null` の場合は押せない（`enabled` を `false` にする） |
+| `dismissButton` | 「キャンセル」の `TextButton`。押したら `onDismiss` を呼ぶ |
+| 中身 | `DatePicker`。`state` に `datePickerState` を渡す |
+
+時刻のダイアログには、次のとおりに渡す。状態（`timePickerState`）は、`rememberTimePickerState` で作り、`is24Hour` を `true` にする。
+
+| `TimePickerDialog` の引数 | 渡すもの |
+|---|---|
+| `onDismissRequest` | `onDismiss` |
+| `title` | 「時刻を選ぶ」の `Text` |
+| `confirmButton` | 「決定」の `TextButton`。押したら、`selectedDate` と、`timePickerState` の `hour`、`minute` を合わせ（秒は 0）、端末のタイムゾーンの日時として `Instant` に直し、`onConfirm` に渡す |
+| `dismissButton` | 「キャンセル」の `TextButton`。押したら `onDismiss` を呼ぶ |
+| 中身 | `TimePicker`。`state` に `timePickerState` を渡す |
+
+#### 4.5.3 方式の切り替え
 
 方式を切り替えると、次のように変わる。
 
