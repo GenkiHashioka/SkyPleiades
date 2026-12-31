@@ -350,12 +350,13 @@ DAO は、次の操作を持つ。
 | `onResultAnnouncementAtChange` | `(Instant?) -> Unit` | 当落発表の日時が変わったときに呼ぶ |
 | `onSaveClick` | `() -> Unit` | 保存を押したときに呼ぶ |
 | `onSaveFailureShown` | `() -> Unit` | 保存に失敗したメッセージが消えたときに呼ぶ（4.4） |
-| `onBackClick` | `() -> Unit` | 戻るを押したときに呼ぶ |
+| `onBack` | `() -> Unit` | 保存せずに、1 つ前の画面に戻るときに呼ぶ |
 | `modifier` | `Modifier` | 既定の値は `Modifier` |
 
 | 中で持つ値 | 型 | 持ち方 | 使い方 |
 |---|---|---|---|
 | `snackbarHostState` | `SnackbarHostState` | `remember` | 保存に失敗したメッセージを出す |
+| `isDiscardDialogOpen` | `Boolean`。始めの値は `false` | `rememberSaveable` | 破棄を確かめるダイアログが開いているか |
 
 `LaunchedEffect` のキーに `uiState.saveStatus` を渡し、`FAILED` の場合に、上から順に次のことをする。
 
@@ -363,6 +364,20 @@ DAO は、次の操作を持つ。
 |---|---|
 | 1 | `snackbarHostState.showSnackbar` を呼び、「保存できませんでした。もう一度お試しください」を出す。`duration` に `SnackbarDuration.Short` を渡す。メッセージが消えるまで、次に進まない |
 | 2 | `onSaveFailureShown` を呼ぶ |
+
+戻るボタンか、端末の戻る操作で戻ろうとしたときは、`uiState.isInputChanged` で動きを決める。
+
+| `uiState.isInputChanged` | 戻るボタン（`navigationIcon`）を押した | 端末の戻る操作をした |
+|---|---|---|
+| `false` | `onBack` を呼ぶ | 何も書かない（`NavDisplay` が 1 つ前の画面に戻す） |
+| `true` | `isDiscardDialogOpen` を `true` に変える | `BackHandler` で受け取り、`isDiscardDialogOpen` を `true` に変える。`BackHandler` の `enabled` に `uiState.isInputChanged` を渡す |
+
+`isDiscardDialogOpen` が `true` の場合、`DiscardInputDialog`（4.6.2）を出し、次のとおりに渡す。
+
+| `DiscardInputDialog` の引数 | 渡すもの |
+|---|---|
+| `onConfirm` | `isDiscardDialogOpen` を `false` に変え、`onBack` を呼ぶ |
+| `onDismiss` | `isDiscardDialogOpen` を `false` に変える |
 
 `Scaffold` を 1 つ置き、次のとおりに渡す。
 
@@ -374,7 +389,7 @@ DAO は、次の操作を持つ。
 
 | `TopAppBar` の引数 | 渡すもの |
 |---|---|
-| `navigationIcon` | `IconButton`。押したら `onBackClick` を呼ぶ。中に `Icon` を置き、画像は `R.drawable.ic_arrow_back`、`contentDescription` は「戻る」 |
+| `navigationIcon` | `IconButton`。押したときの動きは、上の表のとおり。中に `Icon` を置き、画像は `R.drawable.ic_arrow_back`、`contentDescription` は「戻る」 |
 | `title` | `Text`。文字は、4.1 の表の② |
 | `actions` | `TextButton`。押したら `onSaveClick` を呼ぶ。文字は「保存」 |
 
@@ -430,7 +445,7 @@ DAO は、次の操作を持つ。
 | `onResultAnnouncementAtChange` | ViewModel の `updateResultAnnouncementAt` |
 | `onSaveClick` | ViewModel の `save` |
 | `onSaveFailureShown` | ViewModel の `clearSaveFailure` |
-| `onBackClick` | 戻るを押したときの動き（4.6） |
+| `onBack` | 受け取った `onBack` |
 | `modifier` | 受け取った `modifier` |
 
 #### 4.1.6 プレビュー
@@ -450,6 +465,7 @@ DAO は、次の操作を持つ。
 ```
 入力中の値 ──→ 入力の写し ─────┐
 （4.2.1）     （4.2.2）        │
+initialInput ──────────────────┤
 isCheckingInput ───────────────┼──→ 画面の状態 ──→ 画面
 saveStatus ────────────────────┘    （4.2.3）
 ```
@@ -499,18 +515,26 @@ saveStatus ────────────────────┘    �
 | `applicationDeadlineAt` | `Instant?` | `applicationDeadlineAt` の値 | `null` |
 | `resultAnnouncementAt` | `Instant?` | `resultAnnouncementAt` の値 | `null` |
 
-写しは、次の 4 つに使う。
+入力を変えたかを調べるために、元の値を写しの形で 1 つ持つ。
+
+| 値 | プロパティ | 型 | 登録での値 | `SavedStateHandle` に預けるか | 画面から直接見えるか |
+|---|---|---|---|---|---|
+| 元の値 | `initialInput` | `TicketSaleInput`（`val`） | すべての項目が、上の表の「空のときの値」 | 預けない | 見えない（`private`） |
+
+- `initialInput` は、`uiState` より上に置く
+
+写しは、次のところで使う。
 
 | 使うところ | 使い方 |
 |---|---|
 | 画面の状態を作る（4.2.3） | `createUiState` の中で、写しの値を画面の状態に入れる |
 | 決まりを確かめる（4.3） | 写しを `validateTicketSaleInput` に渡す |
 | 保存する（4.4） | 写しを `toTicketSale` で受付（`TicketSale`）に変換する |
-| 入力を変えたかを調べる（4.6） | 画面を開いたときの写しと、今の写しを `==` で比べる |
+| 入力を変えたかを調べる（4.2.3） | 元の値（`initialInput`）と、今の写しを `==` で比べる |
 
 #### 4.2.3 画面の状態
 
-画面の状態（`TicketSaleInputUiState`）は、写し、`isCheckingInput`、`saveStatus` の 3 つから作る。
+画面の状態（`TicketSaleInputUiState`）は、写し、元の値（`initialInput`）、`isCheckingInput`、`saveStatus` から作る。
 
 | 項目 | 型 | 条件 | 入れる値 |
 |---|---|---|---|
@@ -521,6 +545,8 @@ saveStatus ────────────────────┘    �
 | `messages` | `TicketSaleInputMessages` | `isCheckingInput` が `false` | すべての項目が `null` の `TicketSaleInputMessages()` |
 | | | `isCheckingInput` が `true` | 写しを `validateTicketSaleInput`（4.3）に渡した結果 |
 | `saveStatus` | `SaveStatus` | 常に | `saveStatus` の値 |
+| `isInputChanged` | `Boolean` | 写しが、元の値（`initialInput`）と同じ（`==`） | `false` |
+| | | 写しが、元の値と違う。文字の欄に空白だけを打った場合も含む | `true` |
 
 画面の状態は、`uiState`（`StateFlow<TicketSaleInputUiState>`）で画面に渡す。`createUiState`（4.2.4）を `snapshotFlow` で囲んで変化を見張り、`stateIn` で `StateFlow` にする。次のときに作る。
 
@@ -549,7 +575,7 @@ ViewModel の中だけで使う関数（`private`）は、次のとおり。
 | 関数 | 受け取るもの | 返すもの | 動き |
 |---|---|---|---|
 | `currentInput` | なし | `TicketSaleInput` | 今の入力中の値から、写しを作る（4.2.2 の表） |
-| `createUiState` | なし | `TicketSaleInputUiState` | `currentInput` で作った写し、`isCheckingInput`、`saveStatus` から、画面の状態を作る（4.2.3 の表） |
+| `createUiState` | なし | `TicketSaleInputUiState` | `currentInput` で作った写し、`initialInput`、`isCheckingInput`、`saveStatus` から、画面の状態を作る（4.2.3 の表） |
 
 ### 4.3 入力の決まりの知らせ方
 
@@ -783,15 +809,40 @@ ViewModel の中だけで使う関数（`private`）は、次のとおり。
 
 ### 4.6 保存したあとと、保存せずに戻るとき
 
+#### 4.6.1 戻る動き
+
 | 場面 | 動き |
 |---|---|
 | 登録で保存した | 一覧に戻る。一覧には、保存した受付が並び順（2.1）どおりの位置に入っている |
 | 編集で保存した | 詳細に戻る。詳細には、直した値が出ている |
-| 保存せずに戻る（入力を変えていない） | そのまま 1 つ前の画面に戻る |
-| 保存せずに戻る（入力を変えた） | 「入力した内容を破棄しますか」のダイアログを出す。「破棄」で 1 つ前の画面に戻り、「キャンセル」で入力画面に残る |
+| 保存せずに戻る。`isInputChanged`（4.2.3）が `false` | そのまま 1 つ前の画面に戻る |
+| 保存せずに戻る。`isInputChanged` が `true` | 確かめのダイアログ（4.6.2）を出す。「破棄」で 1 つ前の画面に戻り、「キャンセル」で入力画面に残る |
 
 - 「戻る」は、画面の上の戻るボタンと、端末の戻る操作（ジェスチャーやボタン）の両方を指す
-- 「入力を変えた」は、どれか 1 つの項目でも、画面を開いたときの値と違うことを指す
+
+#### 4.6.2 破棄を確かめるダイアログ（`DiscardInputDialog`）
+
+公開範囲：`private`（`TicketSaleInputScreen.kt` の中だけで使う）
+
+```
+入力した内容を破棄しますか
+
+              [キャンセル]  [破棄]
+```
+
+| 受け取るもの | 型 | 意味 |
+|---|---|---|
+| `onConfirm` | `() -> Unit` | 「破棄」を押したときに呼ぶ |
+| `onDismiss` | `() -> Unit` | 「キャンセル」を押したとき、ダイアログの外側を押したとき、ダイアログが出ているあいだに端末の戻る操作をしたときに呼ぶ |
+
+`AlertDialog` を 1 つ置き、次のとおりに渡す。
+
+| `AlertDialog` の引数 | 渡すもの |
+|---|---|
+| `onDismissRequest` | `onDismiss` |
+| `text` | 「入力した内容を破棄しますか」の `Text` |
+| `confirmButton` | 「破棄」の `TextButton`。押したら `onConfirm` を呼ぶ |
+| `dismissButton` | 「キャンセル」の `TextButton`。押したら `onDismiss` を呼ぶ |
 
 ## 5. 削除
 
