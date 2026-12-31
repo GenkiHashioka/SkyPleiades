@@ -217,92 +217,213 @@ DAO は、次の操作を持つ。
 
 | 番号 | 見出し | 元の項目 | 部品 | 欄を出す条件 | 「必須」を付ける条件 |
 |---|---|---|---|---|---|
-| ④ | イベント名 | `eventName` | 文字の欄 | 常に | 常に |
-| ⑤ | 受付の種類 | `saleType` | 文字の欄 | 常に | 常に |
-| ⑥ | 受付の方式 | `saleMethod` | 抽選と先着のラジオボタン（`RadioButton`） | 常に | 常に |
+| ④ | イベント名 | `eventName` | 文字の欄（4.1.2） | 常に | 常に |
+| ⑤ | 受付の種類 | `saleType` | 文字の欄（4.1.2） | 常に | 常に |
+| ⑥ | 受付の方式 | `saleMethod` | 抽選と先着のラジオボタン（4.1.3） | 常に | 常に |
 | ⑦ | 申込開始の日時 | `applicationStartAt` | 日時の欄（4.5） | 常に | 先着を選んでいる |
 | ⑧ | 締切の日時 | `applicationDeadlineAt` | 日時の欄（4.5） | 常に | 抽選を選んでいる |
 | ⑨ | 当落発表の日時 | `resultAnnouncementAt` | 日時の欄（4.5） | 抽選を選んでいる、または方式を選んでいない | 付けない |
-| ⑩ | 推し | `oshiName` | 文字の欄 | 常に | 付けない |
-| ⑪ | 申込 URL | `applicationUrl` | 文字の欄 | 常に | 付けない |
+| ⑩ | 推し | `oshiName` | 文字の欄（4.1.2） | 常に | 付けない |
+| ⑪ | 申込 URL | `applicationUrl` | 文字の欄（4.1.2） | 常に | 付けない |
 
-- 文字の欄は、`OutlinedTextField` の、`TextFieldState` を受け取る形を使う。1 行だけの欄（`TextFieldLineLimits.SingleLine`）にする
-- 申込 URL の欄では、URL 用のキーボード（`KeyboardType.Uri`）を出す
-- ④〜⑪は、縦にスクロールできる。上のバーは動かさない
+#### 4.1.1 見出し（`InputLabel`）
 
-上のバーの部品は、次のとおり。
+公開範囲：`private`（`TicketSaleInputScreen.kt` の中だけで使う）
 
-| 番号 | 部品 | `TopAppBar` に渡す引数 |
+```
+イベント名  必須
+```
+
+| 受け取るもの | 型 | 意味 |
 |---|---|---|
-| ① | `IconButton`。中に `Icon` を置き、画像は `R.drawable.ic_arrow_back`、読み上げの文字（`contentDescription`）は「戻る」 | `navigationIcon` |
-| ② | `Text` | `title` |
-| ③ | `TextButton` | `actions` |
+| `text` | `String` | 見出しの文字 |
+| `isRequired` | `Boolean` | 「必須」を付けるか |
+| `modifier` | `Modifier` | 既定の値は `Modifier` |
 
-余白と大きさは、次のとおり。
+`Row` を 1 つ置き、次のとおりに渡す。
 
-| 場所 | 値 |
+| `Row` の引数 | 渡すもの |
 |---|---|
-| ④〜⑪を並べる場所の上下左右 | 16dp |
-| ④〜⑪の項目どうしのあいだ | 16dp |
-| 文字の欄の幅 | 画面の幅いっぱい（`fillMaxWidth`） |
-| キーボードが出ているとき | 画面の枠（`Scaffold`）全体を、キーボードの上に収める（`imePadding`） |
+| `modifier` | 受け取った `modifier` |
+| `horizontalArrangement` | `Arrangement.spacedBy(8.dp)` |
 
-#### 4.1.1 見出しとメッセージ
+`Row` の中に、左から順に置く。
 
-見出しとメッセージは、部品ごとに次のとおりに出す。メッセージの中身と条件は 4.3 に書く。
+| 順 | 部品 | 条件 | 文字 | 文字の大きさ（`style`） | 色（`color`） |
+|---|---|---|---|---|---|
+| 1 | `Text` | 常に | 受け取った `text` | `bodySmall` | 指定しない |
+| 2 | `Text` | `isRequired` が `true` | 必須 | `bodySmall` | `primary` |
 
-| 出すもの | 条件 | 文字の欄（④、⑤、⑩、⑪） | 受付の方式（⑥） |
-|---|---|---|---|
-| 見出し | 常に | `OutlinedTextField` の `label` に渡す。`labelPosition` を `TextFieldLabelPosition.Above()` にし、枠の上に置く | ラジオボタンの上に置く。文字の大きさは `bodySmall` |
-| 「必須」 | 4.1 の表の「『必須』を付ける条件」 | 見出しの右に、8dp 空けて置く。色は `primary` | 同じ |
-| メッセージ | メッセージが `null` でない | `supportingText` に渡し、`isError` を `true` にする | ラジオボタンの下に置く。文字の大きさは `bodySmall`、色は `error` |
-| | メッセージが `null` | `supportingText` に `null` を渡し、`isError` を `false` にする | 何も出さない |
+#### 4.1.2 文字の欄（`InputTextField`）
 
-受付の方式のラジオボタンは、次のとおりに作る。
+公開範囲：`private`（`TicketSaleInputScreen.kt` の中だけで使う）
 
-- 抽選、先着の順に、横に並べる
-- ラジオボタンと、その右の文字（抽選、先着）のどちらを押しても、選べる。1 組の全体に `selectable`（`role = Role.RadioButton`）を付け、`RadioButton` の `onClick` には `null` を渡す
-- 1 組の高さは 48dp 以上にする
-- 2 組を囲む部品に、`selectableGroup` を付ける
+```
+イベント名  必須
+[                    ]
+イベント名を入れてください
+```
 
-#### 4.1.2 画面の関数
-
-ViewModel とつなぐ関数（`TicketSaleInputRoute`）は、次の引数を受け取る。
-
-| 引数 | 型 | 呼ぶとき、使い方 |
+| 受け取るもの | 型 | 意味 |
 |---|---|---|
-| `onSaved` | `() -> Unit` | `saveStatus` が `SAVED` になったときに呼ぶ |
-| `onBack` | `() -> Unit` | 保存せずに、1 つ前の画面に戻るときに呼ぶ（4.6） |
-| `modifier` | `Modifier` | 描く関数に渡す。既定の値は `Modifier` |
+| `state` | `TextFieldState` | 欄の文字 |
+| `label` | `String` | 見出しの文字 |
+| `isRequired` | `Boolean` | 「必須」を付けるか |
+| `message` | `String?` | 欄の下に出すメッセージ。ないときは `null` |
+| `modifier` | `Modifier` | 既定の値は `Modifier` |
+| `keyboardOptions` | `KeyboardOptions` | キーボードの種類。既定の値は `KeyboardOptions.Default` |
+
+`OutlinedTextField`（`state` を受け取る形）を 1 つ置き、次のとおりに渡す。
+
+| `OutlinedTextField` の引数 | 渡すもの |
+|---|---|
+| `state` | 受け取った `state` |
+| `modifier` | 受け取った `modifier` に、`fillMaxWidth()` を足したもの |
+| `label` | `InputLabel`（4.1.1）。`text` に `label`、`isRequired` に `isRequired` を渡す |
+| `labelPosition` | `TextFieldLabelPosition.Above()` |
+| `lineLimits` | `TextFieldLineLimits.SingleLine` |
+| `isError` | `message` が `null` でない場合は `true`、`null` の場合は `false` |
+| `supportingText` | `message` が `null` でない場合は `message` を出す `Text`、`null` の場合は `null` |
+| `keyboardOptions` | 受け取った `keyboardOptions` |
+
+#### 4.1.3 受付の方式の欄（`SaleMethodField`）
+
+公開範囲：`private`（`TicketSaleInputScreen.kt` の中だけで使う）
+
+```
+受付の方式  必須
+( ) 抽選   ( ) 先着
+受付の方式を選んでください
+```
+
+| 受け取るもの | 型 | 意味 |
+|---|---|---|
+| `selectedSaleMethod` | `SaleMethod?` | 選んでいる方式。選んでいないときは `null` |
+| `message` | `String?` | ラジオボタンの下に出すメッセージ。ないときは `null` |
+| `onSaleMethodClick` | `(SaleMethod) -> Unit` | 抽選か先着を押したときに呼ぶ。押した方式を渡す |
+| `modifier` | `Modifier` | 既定の値は `Modifier` |
+
+`Column` を 1 つ置き、受け取った `modifier` を渡す。中に、上から順に置く。
+
+| 順 | 部品 | 条件 | 内容 |
+|---|---|---|---|
+| 1 | `InputLabel`（4.1.1） | 常に | `text` に「受付の方式」、`isRequired` に `true` を渡す |
+| 2 | `Row` | 常に | 選択肢を、抽選、先着の順に横に並べる。`modifier` に `selectableGroup()`、`horizontalArrangement` に `Arrangement.spacedBy(16.dp)` を渡す |
+| 3 | `Text` | `message` が `null` でない | `message` を出す。文字の大きさは `bodySmall`、色は `error` |
+
+選択肢 1 つは、次の `Row` で作る。
+
+| `Row` の引数 | 渡すもの |
+|---|---|
+| `modifier` | `heightIn(min = 48.dp)` と `selectable` を、この順に付けたもの |
+| `verticalAlignment` | `Alignment.CenterVertically` |
+| `horizontalArrangement` | `Arrangement.spacedBy(8.dp)` |
+
+| `selectable` の引数 | 渡すもの |
+|---|---|
+| `selected` | `selectedSaleMethod` が、この選択肢の方式と同じ場合は `true` |
+| `role` | `Role.RadioButton` |
+| `onClick` | `onSaleMethodClick` を、この選択肢の方式を渡して呼ぶ |
+
+`Row` の中に、左から順に置く。
+
+| 順 | 部品 | 内容 |
+|---|---|---|
+| 1 | `RadioButton` | `selected` に、`selectable` と同じ値を渡す。`onClick` に `null` を渡す |
+| 2 | `Text` | `LOTTERY` の場合は「抽選」、`FIRST_COME` の場合は「先着」 |
+
+#### 4.1.4 描く関数（`TicketSaleInputScreen`）
+
+公開範囲：`public`（Kotlin の既定。何も書かない）
+
+| 受け取るもの | 型 | 意味 |
+|---|---|---|
+| `uiState` | `TicketSaleInputUiState` | 画面の状態（4.2.3） |
+| `eventNameState` | `TextFieldState` | イベント名の欄の文字 |
+| `saleTypeState` | `TextFieldState` | 受付の種類の欄の文字 |
+| `oshiNameState` | `TextFieldState` | 推しの欄の文字 |
+| `applicationUrlState` | `TextFieldState` | 申込 URL の欄の文字 |
+| `onSaleMethodClick` | `(SaleMethod) -> Unit` | 抽選か先着を押したときに呼ぶ |
+| `onApplicationStartAtChange` | `(Instant?) -> Unit` | 申込開始の日時が変わったときに呼ぶ |
+| `onApplicationDeadlineAtChange` | `(Instant?) -> Unit` | 締切の日時が変わったときに呼ぶ |
+| `onResultAnnouncementAtChange` | `(Instant?) -> Unit` | 当落発表の日時が変わったときに呼ぶ |
+| `onSaveClick` | `() -> Unit` | 保存を押したときに呼ぶ |
+| `onSaveFailureShown` | `() -> Unit` | 保存に失敗したメッセージが消えたときに呼ぶ（4.4） |
+| `onBackClick` | `() -> Unit` | 戻るを押したときに呼ぶ |
+| `modifier` | `Modifier` | 既定の値は `Modifier` |
+
+`Scaffold` を 1 つ置き、次のとおりに渡す。
+
+| `Scaffold` の引数 | 渡すもの |
+|---|---|
+| `modifier` | 受け取った `modifier` に、`imePadding()` を足したもの |
+| `topBar` | 下の `TopAppBar` |
+| `snackbarHost` | 保存に失敗したメッセージを出す場所（4.4） |
+
+| `TopAppBar` の引数 | 渡すもの |
+|---|---|
+| `navigationIcon` | `IconButton`。押したら `onBackClick` を呼ぶ。中に `Icon` を置き、画像は `R.drawable.ic_arrow_back`、`contentDescription` は「戻る」 |
+| `title` | `Text`。文字は、4.1 の表の② |
+| `actions` | `TextButton`。押したら `onSaveClick` を呼ぶ。文字は「保存」 |
+
+`Scaffold` の中に `Column` を 1 つ置き、次のとおりに渡す。
+
+| `Column` の引数 | 渡すもの |
+|---|---|
+| `modifier` | `padding(innerPadding)`、`verticalScroll(rememberScrollState())`、`padding(16.dp)` を、この順に付けたもの |
+| `verticalArrangement` | `Arrangement.spacedBy(16.dp)` |
+
+`Column` の中に、上から順に置く。「メッセージ」は、`uiState.messages` の項目を指す。
+
+| 順 | 部品 | 見出し | 値 | `isRequired` | メッセージ |
+|---|---|---|---|---|---|
+| 1 | `InputTextField` | イベント名 | `eventNameState` | `true` | `eventNameMessage` |
+| 2 | `InputTextField` | 受付の種類 | `saleTypeState` | `true` | `saleTypeMessage` |
+| 3 | `SaleMethodField` | — | `uiState.saleMethod` | — | `saleMethodMessage` |
+| 4 | 日時の欄（4.5） | 申込開始の日時 | `uiState.applicationStartAt` | `uiState.saleMethod` が `FIRST_COME` の場合は `true` | `applicationStartAtMessage` |
+| 5 | 日時の欄（4.5） | 締切の日時 | `uiState.applicationDeadlineAt` | `uiState.saleMethod` が `LOTTERY` の場合は `true` | `applicationDeadlineAtMessage` |
+| 6 | 日時の欄（4.5）。`uiState.saleMethod` が `FIRST_COME` の場合は置かない | 当落発表の日時 | `uiState.resultAnnouncementAt` | `false` | `resultAnnouncementAtMessage` |
+| 7 | `InputTextField` | 推し | `oshiNameState` | `false` | `null` |
+| 8 | `InputTextField`。`keyboardOptions` に `KeyboardOptions(keyboardType = KeyboardType.Uri)` を渡す | 申込 URL | `applicationUrlState` | `false` | `null` |
+
+#### 4.1.5 ViewModel とつなぐ関数（`TicketSaleInputRoute`）
+
+公開範囲：`public`（Kotlin の既定。何も書かない）
+
+| 受け取るもの | 型 | 意味 |
+|---|---|---|
+| `onSaved` | `() -> Unit` | 保存できたときに呼ぶ |
+| `onBack` | `() -> Unit` | 保存せずに、1 つ前の画面に戻るときに呼ぶ |
+| `modifier` | `Modifier` | 既定の値は `Modifier` |
 | `viewModel` | `TicketSaleInputViewModel` | 既定の値は `viewModel(factory = TicketSaleInputViewModel.Factory)` |
 
-描く関数（`TicketSaleInputScreen`）は、次の引数を受け取る。
+上から順に、次のことをする。
 
-| 引数 | 型 | `TicketSaleInputRoute` が渡すもの |
-|---|---|---|
-| `uiState` | `TicketSaleInputUiState` | ViewModel の `uiState` から取り出した状態 |
-| `eventNameState` | `TextFieldState` | ViewModel の `eventNameState` |
-| `saleTypeState` | `TextFieldState` | ViewModel の `saleTypeState` |
-| `oshiNameState` | `TextFieldState` | ViewModel の `oshiNameState` |
-| `applicationUrlState` | `TextFieldState` | ViewModel の `applicationUrlState` |
-| `onSaleMethodClick` | `(SaleMethod) -> Unit` | ViewModel の `updateSaleMethod` |
-| `onApplicationStartAtChange` | `(Instant?) -> Unit` | ViewModel の `updateApplicationStartAt` |
-| `onApplicationDeadlineAtChange` | `(Instant?) -> Unit` | ViewModel の `updateApplicationDeadlineAt` |
-| `onResultAnnouncementAtChange` | `(Instant?) -> Unit` | ViewModel の `updateResultAnnouncementAt` |
-| `onSaveClick` | `() -> Unit` | ViewModel の `save` |
-| `onSaveFailureShown` | `() -> Unit` | ViewModel の `clearSaveFailure` |
-| `onBackClick` | `() -> Unit` | 戻るを押したときの動き（4.6） |
-| `modifier` | `Modifier` | 受け取った `modifier`。既定の値は `Modifier` |
+| 順 | すること |
+|---|---|
+| 1 | ViewModel の `uiState` を、`collectAsStateWithLifecycle()` で取り出す |
+| 2 | `LaunchedEffect` のキーに `uiState.saveStatus` を渡し、`SAVED` の場合に `onSaved` を呼ぶ |
+| 3 | `TicketSaleInputScreen` を呼び、次のとおりに渡す |
 
-描く関数の中で使う部品（`private`）は、次のとおり。
+| `TicketSaleInputScreen` の引数 | 渡すもの |
+|---|---|
+| `uiState` | 1 で取り出した状態 |
+| `eventNameState` | ViewModel の `eventNameState` |
+| `saleTypeState` | ViewModel の `saleTypeState` |
+| `oshiNameState` | ViewModel の `oshiNameState` |
+| `applicationUrlState` | ViewModel の `applicationUrlState` |
+| `onSaleMethodClick` | ViewModel の `updateSaleMethod` |
+| `onApplicationStartAtChange` | ViewModel の `updateApplicationStartAt` |
+| `onApplicationDeadlineAtChange` | ViewModel の `updateApplicationDeadlineAt` |
+| `onResultAnnouncementAtChange` | ViewModel の `updateResultAnnouncementAt` |
+| `onSaveClick` | ViewModel の `save` |
+| `onSaveFailureShown` | ViewModel の `clearSaveFailure` |
+| `onBackClick` | 戻るを押したときの動き（4.6） |
+| `modifier` | 受け取った `modifier` |
 
-| 関数 | 出すもの | 受け取るもの |
-|---|---|---|
-| `InputLabel` | 見出しと「必須」 | 見出しの文字（`text: String`）、「必須」を付けるか（`isRequired: Boolean`） |
-| `InputTextField` | 文字の欄 1 つ | 欄の文字（`state: TextFieldState`）、見出しの文字（`label: String`）、「必須」を付けるか（`isRequired: Boolean`）、メッセージ（`message: String?`）、キーボードの種類（`keyboardOptions: KeyboardOptions`。既定の値は `KeyboardOptions.Default`） |
-| `SaleMethodField` | 受付の方式の見出し、ラジオボタン、メッセージ | 選んでいる方式（`selectedSaleMethod: SaleMethod?`）、メッセージ（`message: String?`）、押したときに呼ぶ関数（`onSaleMethodClick: (SaleMethod) -> Unit`） |
+#### 4.1.6 プレビュー
 
-プレビューは、次の状態で置く。
+公開範囲：`private`
 
 | 状態 | 確かめること |
 |---|---|
