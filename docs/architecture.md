@@ -64,7 +64,8 @@ ViewModel は、次のように作る。
 - 画面には、文字は `TextFieldState` のまま、ほかの状態は `StateFlow` で渡す
 - ViewModel を作る係（factory。`ViewModelProvider.Factory`）は、各 ViewModel の `companion object` に、`Factory` という名前のプロパティで置く。`viewModelFactory` と `initializer` で書く
 - factory は、作るときに使える情報（`CreationExtras`）から、`APPLICATION_KEY` でアプリ全体のオブジェクトを取り出し、`SkyPleiadesApplication` に変換する。その `appContainer` から Repository を取り出し、ViewModel のコンストラクタに渡す
-- 画面は、`viewModel(factory = <ViewModel のクラス>.Factory)` で ViewModel を受け取る。画面の中で、ViewModel のコンストラクタを直接呼ばない
+- 作るときに受付の `id` などの値が要る ViewModel では、`Factory` の代わりに、その値を受け取って factory を返す関数（`createFactory`）を `companion object` に置く
+- 画面は、`viewModel(factory = <ViewModel のクラス>.Factory)` か `viewModel(factory = <ViewModel のクラス>.createFactory(<値>))` で ViewModel を受け取る。画面の中で、ViewModel のコンストラクタを直接呼ばない
 
 画面は、2 つの `@Composable` の関数に分けて作る。
 
@@ -152,7 +153,7 @@ Jetpack Navigation 3 を使い、今までに開いた画面の履歴（バッ�
 - キーには `@Serializable` を付ける
 - キーと、キーを画面に対応させる関数（`SkyPleiadesNavigation`）は、`ui` パッケージの `SkyPleiadesNavigation.kt` に置く
 - バックスタックは、`SkyPleiadesNavigation` の中で `rememberNavBackStack(TicketSaleListKey)` で作る
-- 画面には、バックスタックもキーも渡さない。画面は、押されたことなどを引数の関数（`onTicketSaleClick` など）で伝え、`SkyPleiadesNavigation` がバックスタックを変える
+- 画面には、バックスタックもキーも渡さない。キーが持つ値（`ticketSaleId`）は、値だけを引数で渡す。画面は、押されたことなどを引数の関数（`onTicketSaleClick` など）で伝え、`SkyPleiadesNavigation` がバックスタックを変える
 
 ### 3.2 バックスタックの変え方
 

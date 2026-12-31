@@ -68,7 +68,32 @@ DAO は、次の操作を持つ。
 - すべての受付を読むときは、DAO も Repository も並べ替えない（2.1）
 - 1 回だけ読む操作と、書き込みの操作は、DAO も Repository も `suspend` にする
 - Repository は、DAO の `update` と `delete` が `0` を返したら、`TicketSaleNotFoundException`（`Exception` を継承する）を投げる
-- Room や SQLite の例外（端末の空き容量がないときなど）は、Repository では捕まえず、そのまま ViewModel に届ける。画面での知らせ方は 6 章
+- Room や SQLite の例外（端末の空き容量がないときなど）は、Repository では捕まえず、そのまま ViewModel に届ける。画面での知らせ方は 5 章
+
+### 1.4 画面に出す文字
+
+一覧、詳細、入力の画面で同じ文字を出すために、次の 2 つを使う。どちらも `ui` パッケージに置く。
+
+| もの | 名前 | ファイル | 公開範囲 |
+|---|---|---|---|
+| 受付の方式の文字を返す拡張プロパティ | `SaleMethod.label`（`String`） | `SaleMethodLabel.kt` | `internal` |
+| 日時を文字にする関数 | `formatDateTime`（`String` を返す） | `FormatDateTime.kt` | `internal` |
+
+`SaleMethod.label` は、次の文字を返す。
+
+| `SaleMethod` | 返す文字 |
+|---|---|
+| `LOTTERY` | 抽選 |
+| `FIRST_COME` | 先着 |
+
+`formatDateTime` は、`instant`（`Instant?`）と `zoneId`（`ZoneId`）を受け取り、次の文字を返す。
+
+| `instant` | 返す文字 |
+|---|---|
+| `null` でない | `zoneId` の地域で見た日時を、`2027-01-20 23:59` の形（年は 4 桁、月・日・時・分は 2 桁、時刻は 24 時間）にした文字 |
+| `null` | 未入力 |
+
+- 形を決める `dateTimeFormatter` は、`FormatDateTime.kt` に `private` で置く
 
 ## 2. 一覧
 
@@ -148,25 +173,284 @@ DAO は、次の操作を持つ。
 
 - 受付を並べるリストの下に、88dp の余白を付ける。いちばん下までスクロールしたとき、最後の受付がボタンに隠れないようにする
 
+### 2.5 受付を押したとき
+
+今より先の受付も、終わった受付も、押すと詳細画面（3 章）を開く。押した受付の `id` を、次の順に外側へ渡す。
+
+| 順 | 関数 | 足す引数 | 渡すもの、すること |
+|---|---|---|---|
+| 1 | `TicketSaleRow` | `onClick: () -> Unit` | `Column` の `modifier` を、受け取った `modifier` に `fillMaxWidth()`、`clickable(onClick = onClick)` をこの順に足したものにする |
+| 2 | `TicketSaleList` | `onTicketSaleClick: (Long) -> Unit` | `TicketSaleRow` の `onClick` で、その行の受付の `id` を渡して `onTicketSaleClick` を呼ぶ |
+| 3 | `TicketSaleListScreen` | `onTicketSaleClick: (Long) -> Unit` | `TicketSaleList` に、そのまま渡す |
+| 4 | `TicketSaleListRoute` | `onTicketSaleClick: (Long) -> Unit` | `TicketSaleListScreen` に、そのまま渡す |
+| 5 | `SkyPleiadesNavigation` | — | 3.3 |
+
 ## 3. 詳細
 
+1 件の受付を確かめる。申込ページを開く、編集に進む、削除する。
+
+### 3.1 画面に出すもの
+
 ```
-〇〇 3rd Live
-ファンクラブ先行・抽選
+① ←   ② 受付の詳細            ③ 編集
 
-推し            宝鐘マリン
-申込開始        2027-01-10 12:00
-締切            2027-01-20 23:59
-当落発表        未入力
-申込 URL        https://...        [開く]
+④ 〇〇 3rd Live
+⑤ ファンクラブ先行・抽選
 
-[編集]  [削除]
+⑥ 推し
+   宝鐘マリン
+
+⑦ 申込開始の日時
+   2027-01-10 12:00
+
+⑧ 締切の日時
+   2027-01-20 23:59
+
+⑨ 当落発表の日時
+   未入力
+
+⑩ 申込 URL
+   https://example.com/...    ⑪ 開く
+
+⑫ 削除
 ```
 
-- 受付のすべての項目を出す。ただし先着の受付では、当落発表の行を出さない
-- 任意の項目が `NULL` のときは、行を残して「未入力」と出す
-- 申込 URL の「開く」を押すと、ブラウザで申込ページを開く。URL が `NULL` のときは、「開く」を出さない
-- 「編集」で入力画面（4 章）に進む。「削除」は 5 章
+番号は、下の表と対応させるためのもので、画面には出さない。
+
+①〜③は、画面の上のバー（`TopAppBar`）に入れる。「条件」の `Loading`、`Loaded`、`NotFound` は、画面の状態（3.2.1）を指す。
+
+| 番号 | 出すもの | 条件 | 出す文字 | 押したとき |
+|---|---|---|---|---|
+| ① | 戻るボタン | 常に | なし（左向きの矢印） | 1 つ前の画面に戻る |
+| ② | 画面の名前 | 常に | 受付の詳細 | — |
+| ③ | 編集のボタン | `Loaded` | 編集 | 入力画面（4 章）を、編集で開く |
+
+④〜⑫は、`Loaded` の場合だけ、上のバーの下に、この順で縦に並べる。`Loading` と `NotFound` の場合は、上のバーのほかは何も出さない。
+
+| 番号 | 見出し | 元の項目 | 条件 | 出す文字 |
+|---|---|---|---|---|
+| ④ | — | `eventName` | 常に | 値のまま |
+| ⑤ | — | `saleType`、`saleMethod` | 常に | `saleType` の値、「・」、`saleMethod` の `label`（1.4）を続けた文字 |
+| ⑥ | 推し | `oshiName` | `null` でない | 値のまま |
+| | | | `null` | 未入力 |
+| ⑦ | 申込開始の日時 | `applicationStartAt` | 常に | `formatDateTime`（1.4）の結果。`null` の場合は「未入力」 |
+| ⑧ | 締切の日時 | `applicationDeadlineAt` | 常に | `formatDateTime` の結果。`null` の場合は「未入力」 |
+| ⑨ | 当落発表の日時 | `resultAnnouncementAt` | `saleMethod` が `LOTTERY` | `formatDateTime` の結果。`null` の場合は「未入力」 |
+| | | | `saleMethod` が `FIRST_COME` | 見出しも値も出さない |
+| ⑩ | 申込 URL | `applicationUrl` | `null` でない | 値のまま |
+| | | | `null` | 未入力 |
+| ⑪ | — | `applicationUrl` | `null` でない | 開く |
+| | | | `null` | 出さない |
+| ⑫ | — | — | 常に | 削除（3.4） |
+
+- 横幅に収まらない文字は、折り返してすべて出す。「…」で省略しない
+
+#### 3.1.1 見出しと値（`DetailItem`）
+
+公開範囲：`private`（`TicketSaleDetailScreen.kt` の中だけで使う）
+
+```
+締切の日時
+2027-01-20 23:59
+```
+
+| 受け取るもの | 型 | 意味 |
+|---|---|---|
+| `label` | `String` | 見出しの文字 |
+| `value` | `String` | 値の文字 |
+| `modifier` | `Modifier` | 既定の値は `Modifier` |
+
+`Column` を 1 つ置き、受け取った `modifier` を渡す。中に、上から順に置く。
+
+| 順 | 部品 | 文字 | 文字の大きさ（`style`） | 色（`color`） |
+|---|---|---|---|---|
+| 1 | `Text` | `label` | `bodySmall` | `onSurfaceVariant` |
+| 2 | `Text` | `value` | `bodyLarge` | 渡さない |
+
+#### 3.1.2 受付の中身（`TicketSaleDetailContent`）
+
+公開範囲：`private`（`TicketSaleDetailScreen.kt` の中だけで使う）
+
+| 受け取るもの | 型 | 意味 |
+|---|---|---|
+| `ticketSale` | `TicketSale` | 出す受付 |
+| `onOpenUrlClick` | `(String) -> Unit` | 「開く」を押したときに呼ぶ。申込 URL を渡す |
+| `modifier` | `Modifier` | 既定の値は `Modifier` |
+
+`Column` を 1 つ置き、次のとおりに渡す。
+
+| `Column` の引数 | 渡すもの |
+|---|---|
+| `modifier` | 受け取った `modifier` に、`fillMaxWidth()`、`verticalScroll(rememberScrollState())`、`padding(16.dp)` を、この順に足したもの |
+| `verticalArrangement` | `Arrangement.spacedBy(16.dp)` |
+
+`Column` の中に、上から順に置く。日時の `zoneId` には、`ZoneId.systemDefault()` を渡す。
+
+| 順 | 部品 | 条件 | 内容 |
+|---|---|---|---|
+| 1 | `Column` | 常に | 中に `Text` を 2 つ、上から順に置く。1 つ目は④で、文字の大きさは `headlineSmall`。2 つ目は⑤で、文字の大きさは `bodyLarge` |
+| 2 | `DetailItem` | 常に | `label` に「推し」、`value` に⑥を渡す |
+| 3 | `DetailItem` | 常に | `label` に「申込開始の日時」、`value` に⑦を渡す |
+| 4 | `DetailItem` | 常に | `label` に「締切の日時」、`value` に⑧を渡す |
+| 5 | `DetailItem` | `saleMethod` が `LOTTERY` | `label` に「当落発表の日時」、`value` に⑨を渡す |
+| 6 | `Row` | 常に | 下の表のとおりに作る |
+| 7 | 削除のボタン | 常に | 3.4 |
+
+6 の `Row` は、`verticalAlignment` に `Alignment.CenterVertically` を渡し、中に、左から順に置く。
+
+| 順 | 部品 | 条件 | 内容 |
+|---|---|---|---|
+| 1 | `DetailItem` | 常に | `label` に「申込 URL」、`value` に⑩を渡す。`modifier` は `weight(1f)` |
+| 2 | `TextButton` | `applicationUrl` が `null` でない | 文字は「開く」。押したら、`applicationUrl` を渡して `onOpenUrlClick` を呼ぶ |
+
+#### 3.1.3 描く関数（`TicketSaleDetailScreen`）
+
+公開範囲：`public`（Kotlin の既定。何も書かない）
+
+| 受け取るもの | 型 | 意味 |
+|---|---|---|
+| `uiState` | `TicketSaleDetailUiState` | 画面の状態（3.2.1） |
+| `onEditClick` | `() -> Unit` | 編集を押したときに呼ぶ |
+| `onBack` | `() -> Unit` | 1 つ前の画面に戻るときに呼ぶ |
+| `modifier` | `Modifier` | 既定の値は `Modifier` |
+
+| 中で持つ値 | 型 | 作り方 | 使い方 |
+|---|---|---|---|
+| `snackbarHostState` | `SnackbarHostState` | `remember` | 申込ページを開けなかったメッセージを出す |
+| `coroutineScope` | `CoroutineScope` | `rememberCoroutineScope()` | `showSnackbar`（`suspend` の関数）を呼ぶ |
+| `uriHandler` | `UriHandler` | `LocalUriHandler.current` | 申込ページを開く |
+
+`Scaffold` を 1 つ置き、次のとおりに渡す。
+
+| `Scaffold` の引数 | 渡すもの |
+|---|---|
+| `modifier` | 受け取った `modifier` |
+| `topBar` | 下の `TopAppBar` |
+| `snackbarHost` | `SnackbarHost`。`snackbarHostState` を渡す |
+
+| `TopAppBar` の引数 | 渡すもの |
+|---|---|
+| `navigationIcon` | `IconButton`。押したら `onBack` を呼ぶ。中に `Icon` を置き、画像は `R.drawable.ic_arrow_back`、`contentDescription` は「戻る」 |
+| `title` | `Text`。文字は「受付の詳細」 |
+| `actions` | `uiState` が `Loaded` の場合だけ、`TextButton` を置く。押したら `onEditClick` を呼ぶ。文字は「編集」 |
+
+`Scaffold` の中身は、`uiState` で決める。
+
+| `uiState` | 出すもの |
+|---|---|
+| `Loading` | 何も出さない |
+| `NotFound` | 何も出さない |
+| `Loaded` | `TicketSaleDetailContent`（3.1.2）。`ticketSale` に `uiState.ticketSale`、`modifier` に `Modifier.padding(innerPadding)` を渡す。`onOpenUrlClick` の動きは、下の表のとおり |
+
+`onOpenUrlClick` では、受け取った URL を `uriHandler.openUri` に渡す。
+
+| `openUri` の結果 | 動き |
+|---|---|
+| 開けた | 何もしない |
+| `IllegalArgumentException` が投げられた | 例外を捕捉し、`coroutineScope.launch` の中で `snackbarHostState.showSnackbar` を呼び、「申込ページを開けませんでした」を出す。`duration` に `SnackbarDuration.Short` を渡す |
+
+#### 3.1.4 ViewModel とつなぐ関数（`TicketSaleDetailRoute`）
+
+公開範囲：`public`（Kotlin の既定。何も書かない）
+
+| 受け取るもの | 型 | 意味 |
+|---|---|---|
+| `ticketSaleId` | `Long` | 出す受付の `id` |
+| `onEditClick` | `() -> Unit` | 編集を押したときに呼ぶ |
+| `onNotFound` | `() -> Unit` | 受付がデータベースにないときに呼ぶ |
+| `onBack` | `() -> Unit` | 1 つ前の画面に戻るときに呼ぶ |
+| `modifier` | `Modifier` | 既定の値は `Modifier` |
+| `viewModel` | `TicketSaleDetailViewModel` | 既定の値は `viewModel(factory = TicketSaleDetailViewModel.createFactory(ticketSaleId))` |
+
+上から順に、次のことをする。
+
+| 順 | すること |
+|---|---|
+| 1 | ViewModel の `uiState` を、`collectAsStateWithLifecycle()` で取り出す |
+| 2 | `LaunchedEffect` のキーに `uiState` を渡し、`NotFound` の場合に `onNotFound` を呼ぶ |
+| 3 | `TicketSaleDetailScreen` を呼び、`uiState`、`onEditClick`、`onBack`、`modifier` を渡す |
+
+#### 3.1.5 プレビュー
+
+公開範囲：`private`
+
+| 状態 | 確かめること |
+|---|---|
+| 抽選で、すべての項目が入っている。イベント名と申込 URL は、1 行に収まらない長さ | 長い文字が折り返す。「開く」が URL の右に出る |
+| 抽選で、推し、申込開始の日時、当落発表の日時、申込 URL が `null` | 4 つの値が「未入力」になる。「開く」が出ない |
+| 先着 | 当落発表の日時の見出しも値も出ない |
+
+### 3.2 詳細の ViewModel
+
+#### 3.2.1 画面の状態（`TicketSaleDetailUiState`）
+
+`sealed interface` で作り、`TicketSaleDetailUiState.kt` に置く。
+
+| 状態 | 種類 | 意味 | 持つもの |
+|---|---|---|---|
+| `Loading` | `data object` | データベースから、まだ受付が届いていない | なし |
+| `Loaded` | `data class` | 受付が届いた | `ticketSale`（`TicketSale`） |
+| `NotFound` | `data object` | 受付がデータベースにない | なし |
+
+#### 3.2.2 ViewModel（`TicketSaleDetailViewModel`）
+
+| コンストラクタで受け取るもの | 型 | 意味 |
+|---|---|---|
+| `ticketSaleId` | `Long` | 出す受付の `id` |
+| `ticketSaleRepository` | `TicketSaleRepository` | 受付の Repository |
+
+画面には、`uiState`（`StateFlow<TicketSaleDetailUiState>`）を渡す。Repository の `observeById` に `ticketSaleId` を渡し、流れてきた値を `map` で次の状態に変え、`stateIn` で `StateFlow` にする。
+
+| `observeById` が流した値 | 状態 |
+|---|---|
+| `null` でない | `Loaded`。`ticketSale` に、流れてきた受付を入れる |
+| `null` | `NotFound` |
+
+| `stateIn` の引数 | 渡すもの |
+|---|---|
+| `scope` | `viewModelScope` |
+| `started` | `SharingStarted.WhileSubscribed(5_000)` |
+| `initialValue` | `Loading` |
+
+`companion object` に、factory を返す関数を置く。
+
+| 関数 | 受け取るもの | 返すもの | 動き |
+|---|---|---|---|
+| `createFactory` | `ticketSaleId`（`Long`） | `ViewModelProvider.Factory` | `viewModelFactory` と `initializer` で factory を作る。`initializer` の中で、受け取った `ticketSaleId` と、`appContainer` の `ticketSaleRepository` を渡して、ViewModel を作る |
+
+### 3.3 画面の移り方とつなぐところ
+
+`SkyPleiadesNavigation.kt` に、詳細画面のキー（`TicketSaleDetailKey`）を足す。持つ値は `ticketSaleId`（`Long`）。
+
+`SkyPleiadesNavigation` の中に、`navigateBack` と並べて、次の関数を置く。
+
+| 関数 | 動き |
+|---|---|
+| `navigateToList` | バックスタックの先頭の `TicketSaleListKey` だけを残し、ほかをすべて消す |
+
+`entryProvider` の中では、次のとおりに渡す。
+
+| 画面 | 引数 | 渡すもの |
+|---|---|---|
+| `TicketSaleListRoute` | `onTicketSaleClick` | 受け取った `id` で `TicketSaleDetailKey` を作り、バックスタックの末尾に足す |
+| `TicketSaleDetailRoute` | `ticketSaleId` | キーの `ticketSaleId` |
+| | `onEditClick` | キーの `ticketSaleId` で `TicketSaleInputKey` を作り、バックスタックの末尾に足す |
+| | `onNotFound` | `navigateToList` を呼ぶ |
+| | `onBack` | `navigateBack` を呼ぶ |
+
+### 3.4 削除
+
+```
+「〇〇 3rd Live（ファンクラブ先行）」を削除しますか？
+削除すると、元に戻せません。
+
+              [キャンセル]  [削除]
+```
+
+- 削除は、詳細画面の「削除」からだけ行う。「削除」の文字の色は `error` にする
+- 「削除」を押すと、確かめのダイアログを出す。ダイアログには、イベント名と受付の種類を出す
+- ダイアログの「削除」で、受付をデータベースから消し、一覧に戻る。一覧画面の下のメッセージ（Snackbar）で「削除しました」を出す
+- ダイアログの「キャンセル」で、詳細画面に残る
 
 ## 4. 入力
 
@@ -331,7 +615,7 @@ DAO は、次の操作を持つ。
 | 順 | 部品 | 内容 |
 |---|---|---|
 | 1 | `RadioButton` | `selected` に、`selectable` と同じ値を渡す。`onClick` に `null` を渡す |
-| 2 | `Text` | `LOTTERY` の場合は「抽選」、`FIRST_COME` の場合は「先着」 |
+| 2 | `Text` | この選択肢の方式の `label`（1.4）。`LOTTERY` の場合は「抽選」、`FIRST_COME` の場合は「先着」 |
 
 #### 4.1.4 描く関数（`TicketSaleInputScreen`）
 
@@ -732,7 +1016,7 @@ ViewModel の中だけで使う関数（`private`）は、次のとおり。
 
 | 順 | 部品 | 条件 | 内容 |
 |---|---|---|---|
-| 1 | `Text` | `value` が `null` でない | 端末のタイムゾーンで見た日時を、`formatDateTime` で 2.2 の⑥と同じ形にして出す。`modifier` は `weight(1f)` |
+| 1 | `Text` | `value` が `null` でない | 端末のタイムゾーンで見た日時を、`formatDateTime`（1.4）で `2027-01-20 23:59` の形にして出す。`modifier` は `weight(1f)` |
 | | | `value` が `null` | 「選ぶ」を出す。色は `onSurfaceVariant`。`modifier` は `weight(1f)` |
 | 2 | `IconButton` | `value` が `null` でない | 押したら、`null` を渡して `onValueChange` を呼ぶ。中に `Icon` を置き、画像は `R.drawable.ic_close`、`contentDescription` は `label` の後ろに「を空にする」を付けた文字 |
 
@@ -844,23 +1128,9 @@ ViewModel の中だけで使う関数（`private`）は、次のとおり。
 | `confirmButton` | 「破棄」の `TextButton`。押したら `onConfirm` を呼ぶ |
 | `dismissButton` | 「キャンセル」の `TextButton`。押したら `onDismiss` を呼ぶ |
 
-## 5. 削除
+## 5. エラーのときの扱い
 
-```
-「〇〇 3rd Live（ファンクラブ先行）」を削除しますか？
-削除すると、元に戻せません。
-
-              [キャンセル]  [削除]
-```
-
-- 削除は、詳細画面（3 章）の「削除」からだけ行う
-- 「削除」を押すと、確かめのダイアログを出す。ダイアログには、イベント名と受付の種類を出す
-- ダイアログの「削除」で、受付をデータベースから消し、一覧に戻る
-- ダイアログの「キャンセル」で、詳細画面に残る
-
-## 6. エラーのときの扱い
-
-エラーは、画面の下に短いメッセージ（Snackbar）で知らせる。
+エラーのメッセージは、画面の下に短く出す（Snackbar）。メッセージが「なし」のものは、何も出さない。
 
 | 起きること | 起きる場面の例 | 動き | メッセージ |
 |---|---|---|---|
@@ -868,7 +1138,7 @@ ViewModel の中だけで使う関数（`private`）は、次のとおり。
 | 削除に失敗する | 端末の空き容量がない | 詳細画面に残る | 削除できませんでした。もう一度お試しください |
 | 受付の読み込みに失敗する（一覧、詳細、編集） | データベースのファイルが壊れている | 例外を捕捉しない（異常終了） | なし |
 | 申込ページを開けない | ブラウザが入っていない、URL の形が正しくない | 詳細画面に残る | 申込ページを開けませんでした |
-| 詳細画面を開いたら、その受付がデータベースにない | アプリが裏で止められ、戻ってくるまでのあいだに受付が消えていた | 一覧に戻る。メッセージは一覧画面に出す | この受付は見つかりませんでした |
-| 入力画面を編集で開いたら、その受付がデータベースにない | 同上 | 一覧に戻る。メッセージは一覧画面に出す | この受付は見つかりませんでした |
-| 編集で保存を押したら、その受付がデータベースにない | 入力画面を開いているあいだに受付が消えていた | 一覧に戻る。入れた内容は残らない。メッセージは一覧画面に出す | この受付は見つかりませんでした |
-| 削除のダイアログで「削除」を押したら、その受付がデータベースにない | ダイアログを開いているあいだに受付が消えていた | 一覧に戻る。メッセージは一覧画面に出す | この受付は見つかりませんでした |
+| 詳細画面を開いたら、その受付がデータベースにない | アプリが裏で止められ、戻ってくるまでのあいだに受付が消えていた | 一覧に戻る | なし |
+| 入力画面を編集で開いたら、その受付がデータベースにない | 同上 | 一覧に戻る | なし |
+| 編集で保存を押したら、その受付がデータベースにない | 入力画面を開いているあいだに受付が消えていた | 一覧に戻る。入れた内容は残らない | なし |
+| 削除のダイアログで「削除」を押したら、その受付がデータベースにない | ダイアログを開いているあいだに受付が消えていた | 一覧に戻る | なし |
