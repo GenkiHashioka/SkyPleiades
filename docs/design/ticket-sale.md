@@ -353,13 +353,24 @@ DAO は、次の操作を持つ。
 | `onBackClick` | `() -> Unit` | 戻るを押したときに呼ぶ |
 | `modifier` | `Modifier` | 既定の値は `Modifier` |
 
+| 中で持つ値 | 型 | 持ち方 | 使い方 |
+|---|---|---|---|
+| `snackbarHostState` | `SnackbarHostState` | `remember` | 保存に失敗したメッセージを出す |
+
+`LaunchedEffect` のキーに `uiState.saveStatus` を渡し、`FAILED` の場合に、上から順に次のことをする。
+
+| 順 | すること |
+|---|---|
+| 1 | `snackbarHostState.showSnackbar` を呼び、「保存できませんでした。もう一度お試しください」を出す。`duration` に `SnackbarDuration.Short` を渡す。メッセージが消えるまで、次に進まない |
+| 2 | `onSaveFailureShown` を呼ぶ |
+
 `Scaffold` を 1 つ置き、次のとおりに渡す。
 
 | `Scaffold` の引数 | 渡すもの |
 |---|---|
 | `modifier` | 受け取った `modifier` に、`imePadding()` を足したもの |
 | `topBar` | 下の `TopAppBar` |
-| `snackbarHost` | 保存に失敗したメッセージを出す場所（4.4） |
+| `snackbarHost` | `SnackbarHost`。`snackbarHostState` を渡す |
 
 | `TopAppBar` の引数 | 渡すもの |
 |---|---|
