@@ -370,12 +370,7 @@ private fun SaleMethodField(
                         onClick = null,
                     )
 
-                    Text(
-                        text = when (saleMethod) {
-                            SaleMethod.LOTTERY -> "抽選"
-                            SaleMethod.FIRST_COME -> "先着"
-                        }
-                    )
+                    Text(text = saleMethod.label)
                 }
             }
         }
