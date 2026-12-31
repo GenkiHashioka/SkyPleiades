@@ -1,5 +1,7 @@
 package dev.genkichi.skypleiades.ui
 
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -14,21 +16,34 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.text.input.TextFieldLineLimits
 import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.DatePicker
+import androidx.compose.material3.DatePickerDialog
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TextFieldLabelPosition
+import androidx.compose.material3.TimePicker
+import androidx.compose.material3.TimePickerDialog
 import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.getSelectedDate
+import androidx.compose.material3.rememberDatePickerState
+import androidx.compose.material3.rememberTimePickerState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.input.KeyboardType
@@ -39,6 +54,13 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import dev.genkichi.skypleiades.R
 import dev.genkichi.skypleiades.data.SaleMethod
 import dev.genkichi.skypleiades.ui.theme.SkyPleiadesTheme
+import java.time.LocalDate
+import java.time.LocalTime
+import java.time.ZoneId
+import kotlin.time.Clock
+import kotlin.time.Instant
+import kotlin.time.toJavaInstant
+import kotlin.time.toKotlinInstant
 
 
 /**
@@ -68,6 +90,9 @@ fun TicketSaleInputRoute(
         oshiNameState = viewModel.oshiNameState,
         applicationUrlState = viewModel.applicationUrlState,
         onSaleMethodClick = viewModel::updateSaleMethod,
+        onApplicationStartAtChange = viewModel::updateApplicationStartAt,
+        onApplicationDeadlineAtChange = viewModel::updateApplicationDeadlineAt,
+        onResultAnnouncementAtChange = viewModel::updateResultAnnouncementAt,
         onSaveClick = viewModel::save,
         onBackClick = onBack,
         modifier = modifier,
@@ -87,6 +112,9 @@ fun TicketSaleInputScreen(
     oshiNameState: TextFieldState,
     applicationUrlState: TextFieldState,
     onSaleMethodClick: (SaleMethod) -> Unit,
+    onApplicationStartAtChange: (Instant?) -> Unit,
+    onApplicationDeadlineAtChange: (Instant?) -> Unit,
+    onResultAnnouncementAtChange: (Instant?) -> Unit,
     onSaveClick: () -> Unit,
     onBackClick: () -> Unit,
     modifier: Modifier = Modifier,
@@ -141,6 +169,32 @@ fun TicketSaleInputScreen(
                 onSaleMethodClick = onSaleMethodClick,
             )
 
+            DateTimeField(
+                value = uiState.applicationStartAt,
+                label = "申込開始の日時",
+                isRequired = uiState.saleMethod == SaleMethod.FIRST_COME,
+                message = uiState.messages.applicationStartAtMessage,
+                onValueChange = onApplicationStartAtChange,
+            )
+
+            DateTimeField(
+                value = uiState.applicationDeadlineAt,
+                label = "締切の日時",
+                isRequired = uiState.saleMethod == SaleMethod.LOTTERY,
+                message = uiState.messages.applicationDeadlineAtMessage,
+                onValueChange = onApplicationDeadlineAtChange,
+            )
+
+            if (uiState.saleMethod != SaleMethod.FIRST_COME) {
+                DateTimeField(
+                    value = uiState.resultAnnouncementAt,
+                    label = "当落発表の日時",
+                    isRequired = false,
+                    message = uiState.messages.resultAnnouncementAtMessage,
+                    onValueChange = onResultAnnouncementAtChange,
+                )
+            }
+
             InputTextField(
                 state = oshiNameState,
                 label = "推し",
@@ -159,11 +213,18 @@ fun TicketSaleInputScreen(
     }
 }
 
+/**
+ * 入力欄の見出し。 [isRequired] が `true` の場合は、右に「必須」を表示する。
+ *
+ * [color] は見出しだけに使用し、「必須」の色は変えない。
+ * 指定しない場合は、置いた場所の色になる。 `OutlinedTextField` の `label` では、入力中やエラーの色に自動で変わる。
+ */
 @Composable
 private fun InputLabel(
     text: String,
     isRequired: Boolean,
     modifier: Modifier = Modifier,
+    color: Color = Color.Unspecified,
 ) {
     Row(
         modifier = modifier,
@@ -172,6 +233,7 @@ private fun InputLabel(
         Text(
             text = text,
             style = MaterialTheme.typography.bodySmall,
+            color = color,
         )
 
         if (isRequired) {
@@ -184,6 +246,11 @@ private fun InputLabel(
     }
 }
 
+/**
+ * 文字の入力欄。見出し、 1 行の欄、メッセージを描画する。
+ *
+ * [message] が `null` でない場合は、欄をエラーの色にして、下に [message] を出す。
+ */
 @Composable
 private fun InputTextField(
     state: TextFieldState,
@@ -214,6 +281,11 @@ private fun InputTextField(
     )
 }
 
+/**
+ * 受付の方式の入力欄。見出し、抽選と先着のラジオボタン、メッセージを描画する。
+ *
+ * 選んだ方式は持たず、押された方式を [onSaleMethodClick] で伝える。印は [selectedSaleMethod] に付ける。
+ */
 @Composable
 private fun SaleMethodField(
     selectedSaleMethod: SaleMethod?,
@@ -225,6 +297,12 @@ private fun SaleMethodField(
         InputLabel(
             text = "受付の方式",
             isRequired = true,
+            modifier = Modifier.padding(start = 4.dp),
+            color = if (message == null) {
+                MaterialTheme.colorScheme.onSurfaceVariant
+            } else {
+                MaterialTheme.colorScheme.error
+            }
         )
 
         Row(
@@ -261,9 +339,185 @@ private fun SaleMethodField(
         if (message != null) {
             Text(
                 text = message,
+                modifier = Modifier.padding(start = 16.dp),
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.error,
             )
+        }
+    }
+}
+
+/**
+ * 日時の入力欄。見出し、枠、メッセージを描画する。
+ *
+ * [value] が `null` の場合は「選ぶ」を、 `null` でない場合は端末のタイムゾーンで見た日時と「×」を枠の中に出す。
+ *
+ * @param onValueChange 日時が決まったら、その日時を渡して呼び出す。「×」を押したら、 `null` を渡して呼び出す。
+ */
+@Composable
+private fun DateTimeField(
+    value: Instant?,
+    label: String,
+    isRequired: Boolean,
+    message: String?,
+    onValueChange: (Instant?) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    var isDialogOpen by rememberSaveable { mutableStateOf(false) }
+
+    Column(modifier = modifier) {
+        InputLabel(
+            text = label,
+            isRequired = isRequired,
+            modifier = Modifier.padding(start = 4.dp, bottom = 4.dp),
+            color = if (message == null) {
+                MaterialTheme.colorScheme.onSurfaceVariant
+            } else {
+                MaterialTheme.colorScheme.error
+            }
+        )
+
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .heightIn(min = 56.dp)
+                .clip(OutlinedTextFieldDefaults.shape)
+                .border(
+                    width = 1.dp,
+                    color = if (message == null) {
+                        MaterialTheme.colorScheme.outline
+                    } else {
+                        MaterialTheme.colorScheme.error
+                    },
+                    shape = OutlinedTextFieldDefaults.shape
+                )
+                .clickable(
+                    onClick = { isDialogOpen = true },
+                    role = Role.Button,
+                    onClickLabel = "${label}を選ぶ"
+                )
+                .padding(start = 16.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            if (value != null) {
+                Text(
+                    text = formatDateTime(
+                        instant = value,
+                        zoneId = ZoneId.systemDefault(),
+                    ),
+                    modifier = Modifier.weight(1f),
+                )
+
+                IconButton(onClick = { onValueChange(null) }) {
+                    Icon(
+                        painter = painterResource(R.drawable.ic_close),
+                        contentDescription = "${label}を空にする",
+                    )
+                }
+            } else {
+                Text(
+                    text = "選ぶ",
+                    modifier = Modifier.weight(1f),
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+        }
+
+        if (message != null) {
+            Text(
+                text = message,
+                modifier = Modifier.padding(start = 16.dp, top = 4.dp),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.error,
+            )
+        }
+    }
+
+    if (isDialogOpen) {
+        DateTimePickerDialog(
+            initialValue = value,
+            onConfirm = { input ->
+                onValueChange(input)
+                isDialogOpen = false
+            },
+            onDismiss = { isDialogOpen = false }
+        )
+    }
+}
+
+/**
+ * 日付、時刻の順に並ぶダイアログ。両方が決まったら、端末のタイムゾーンの日時として [onConfirm] に渡す。
+ *
+ * [initialValue] が `null` の場合は、今日の 0:00 から始める。
+ * 途中で閉じた場合は [onDismiss] だけを呼び出し、選びかけの日付は残さない。
+ */
+@Composable
+private fun DateTimePickerDialog(
+    initialValue: Instant?,
+    onConfirm: (Instant) -> Unit,
+    onDismiss: () -> Unit,
+) {
+    var selectedDate by rememberSaveable { mutableStateOf<LocalDate?>(null) }
+
+    val zoneId = ZoneId.systemDefault()
+    val initialDateTime = initialValue?.toJavaInstant()?.atZone(zoneId)
+
+    val initialDate =
+        (initialValue ?: Clock.System.now()).toJavaInstant().atZone(zoneId).toLocalDate()
+    val initialTime = initialDateTime?.toLocalTime() ?: LocalTime.MIDNIGHT
+
+    val date = selectedDate
+    if (date == null) {
+        val datePickerState = rememberDatePickerState(initialDate)
+        DatePickerDialog(
+            onDismissRequest = onDismiss,
+            confirmButton = {
+                TextButton(
+                    onClick = { selectedDate = datePickerState.getSelectedDate() },
+                    enabled = datePickerState.getSelectedDate() != null
+                ) {
+                    Text(text = "次へ")
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = onDismiss) {
+                    Text(text = "キャンセル")
+                }
+            }
+        ) {
+            DatePicker(state = datePickerState)
+        }
+    } else {
+        val timePickerState = rememberTimePickerState(
+            initialHour = initialTime.hour,
+            initialMinute = initialTime.minute,
+            is24Hour = true,
+        )
+        TimePickerDialog(
+            onDismissRequest = onDismiss,
+            title = { Text(text = "時刻を選ぶ") },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        val instant = date
+                            .atTime(timePickerState.hour, timePickerState.minute)
+                            .atZone(zoneId)
+                            .toInstant()
+                            .toKotlinInstant()
+
+                        onConfirm(instant)
+                    },
+                ) {
+                    Text(text = "決定")
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = onDismiss) {
+                    Text(text = "キャンセル")
+                }
+            },
+        ) {
+            TimePicker(state = timePickerState)
         }
     }
 }
@@ -286,6 +540,9 @@ private fun TicketSaleInputScreenEmptyPreview() {
             oshiNameState = TextFieldState(),
             applicationUrlState = TextFieldState(),
             onSaleMethodClick = {},
+            onApplicationStartAtChange = {},
+            onApplicationDeadlineAtChange = {},
+            onResultAnnouncementAtChange = {},
             onSaveClick = {},
             onBackClick = {},
         )
@@ -315,6 +572,36 @@ private fun TicketSaleInputScreenMessagesPreview() {
             oshiNameState = TextFieldState(),
             applicationUrlState = TextFieldState(),
             onSaleMethodClick = {},
+            onApplicationStartAtChange = {},
+            onApplicationDeadlineAtChange = {},
+            onResultAnnouncementAtChange = {},
+            onSaveClick = {},
+            onBackClick = {},
+        )
+    }
+}
+
+@Preview(showBackground = true)
+@Composable
+private fun TicketSaleInputScreenFirstComePreview() {
+    SkyPleiadesTheme {
+        TicketSaleInputScreen(
+            uiState = TicketSaleInputUiState(
+                saleMethod = SaleMethod.FIRST_COME,
+                applicationStartAt = Instant.parse("2026-01-03T12:00:00Z"),
+                applicationDeadlineAt = null,
+                resultAnnouncementAt = null,
+                messages = TicketSaleInputMessages(),
+                saveStatus = SaveStatus.EDITING,
+            ),
+            eventNameState = TextFieldState(),
+            saleTypeState = TextFieldState(),
+            oshiNameState = TextFieldState(),
+            applicationUrlState = TextFieldState(),
+            onSaleMethodClick = {},
+            onApplicationStartAtChange = {},
+            onApplicationDeadlineAtChange = {},
+            onResultAnnouncementAtChange = {},
             onSaveClick = {},
             onBackClick = {},
         )
