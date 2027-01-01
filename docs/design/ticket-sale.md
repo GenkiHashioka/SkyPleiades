@@ -608,16 +608,16 @@ everyMinuteFlow（今の時刻）──┘              （2.2.2）             
 
 番号は、下の表と対応させるためのもので、画面には出さない。
 
-①〜③は、画面の上のバー（`TopAppBar`）に入れる。
+①〜③は、画面の上のバー（`TopAppBar`）に入れる。「条件」の `LOADING` と `NOT_FOUND` は、入力画面の段階（`inputStatus`。4.2.3）を指す。
 
 | 番号 | 出すもの | 条件 | 出す文字 | 押したとき |
 |---|---|---|---|---|
 | ① | 戻るボタン | 常に | なし（左向きの矢印） | 4.6 |
 | ② | 画面の名前 | 登録 | 受付を追加 | — |
 | | | 編集 | 受付を編集 | — |
-| ③ | 保存のボタン | 常に | 保存 | 4.4 |
+| ③ | 保存のボタン | `LOADING` でも `NOT_FOUND` でもない | 保存 | 4.4 |
 
-④〜⑪は、上のバーの下に、この順で縦に並べる。
+④〜⑪は、`LOADING` でも `NOT_FOUND` でもない場合だけ、上のバーの下に、この順で縦に並べる。`LOADING` と `NOT_FOUND` の場合は、①と②のほかは何も出さない。
 
 | 番号 | 見出し | 元の項目 | 部品 | 欄を出す条件 | 「必須」を付ける条件 |
 |---|---|---|---|---|---|
@@ -744,6 +744,7 @@ everyMinuteFlow（今の時刻）──┘              （2.2.2）             
 | 受け取るもの | 型 | 意味 |
 |---|---|---|
 | `uiState` | `TicketSaleInputUiState` | 画面の状態（4.2.3） |
+| `isNewTicketSale` | `Boolean` | 登録の場合は `true`、編集の場合は `false` |
 | `eventNameState` | `TextFieldState` | イベント名の欄の文字 |
 | `saleTypeState` | `TextFieldState` | 受付の種類の欄の文字 |
 | `oshiNameState` | `TextFieldState` | 推しの欄の文字 |
@@ -761,8 +762,14 @@ everyMinuteFlow（今の時刻）──┘              （2.2.2）             
 |---|---|---|---|
 | `snackbarHostState` | `SnackbarHostState` | `remember` | 保存に失敗したメッセージを出す |
 | `isDiscardDialogOpen` | `Boolean`。始めの値は `false` | `rememberSaveable` | 破棄を確かめるダイアログが開いているか |
+| `isInputVisible` | `Boolean`。値は下の表のとおり | 描くたびに `uiState.inputStatus` から求める | 保存のボタンと、入力の欄を出すか |
 
-`LaunchedEffect` のキーに `uiState.saveStatus` を渡し、`FAILED` の場合に、上から順に次のことをする。
+| `uiState.inputStatus` | `isInputVisible` |
+|---|---|
+| `LOADING`、`NOT_FOUND` | `false` |
+| `EDITING`、`SAVING`、`FAILED`、`SAVED` | `true` |
+
+`LaunchedEffect` のキーに `uiState.inputStatus` を渡し、`FAILED` の場合に、上から順に次のことをする。
 
 | 順 | すること |
 |---|---|
@@ -794,10 +801,10 @@ everyMinuteFlow（今の時刻）──┘              （2.2.2）             
 | `TopAppBar` の引数 | 渡すもの |
 |---|---|
 | `navigationIcon` | `IconButton`。押したときの動きは、上の表のとおり。中に `Icon` を置き、画像は `R.drawable.ic_arrow_back`、`contentDescription` は「戻る」 |
-| `title` | `Text`。文字は、4.1 の表の② |
-| `actions` | `TextButton`。押したら `onSaveClick` を呼ぶ。文字は「保存」 |
+| `title` | `Text`。文字は、`isNewTicketSale` が `true` の場合は「受付を追加」、`false` の場合は「受付を編集」 |
+| `actions` | `isInputVisible` が `true` の場合だけ、`TextButton` を置く。押したら `onSaveClick` を呼ぶ。文字は「保存」 |
 
-`Scaffold` の中に `Column` を 1 つ置き、次のとおりに渡す。
+`isInputVisible` が `true` の場合だけ、`Scaffold` の中に `Column` を 1 つ置き、次のとおりに渡す。`false` の場合は、何も置かない。
 
 | `Column` の引数 | 渡すもの |
 |---|---|
@@ -823,22 +830,25 @@ everyMinuteFlow（今の時刻）──┘              （2.2.2）             
 
 | 受け取るもの | 型 | 意味 |
 |---|---|---|
+| `ticketSaleId` | `Long?` | 編集では直す受付の `id`、登録では `null` |
 | `onSaved` | `() -> Unit` | 保存できたときに呼ぶ |
+| `onNotFound` | `() -> Unit` | 直す受付がデータベースにないときに呼ぶ |
 | `onBack` | `() -> Unit` | 保存せずに、1 つ前の画面に戻るときに呼ぶ |
 | `modifier` | `Modifier` | 既定の値は `Modifier` |
-| `viewModel` | `TicketSaleInputViewModel` | 既定の値は `viewModel(factory = TicketSaleInputViewModel.Factory)` |
+| `viewModel` | `TicketSaleInputViewModel` | 既定の値は `viewModel(factory = TicketSaleInputViewModel.createFactory(ticketSaleId))` |
 
 上から順に、次のことをする。
 
 | 順 | すること |
 |---|---|
 | 1 | ViewModel の `uiState` を、`collectAsStateWithLifecycle()` で取り出す |
-| 2 | `LaunchedEffect` のキーに `uiState.saveStatus` を渡し、`SAVED` の場合に `onSaved` を呼ぶ |
+| 2 | `LaunchedEffect` のキーに `uiState.inputStatus` を渡し、`SAVED` の場合に `onSaved`、`NOT_FOUND` の場合に `onNotFound` を呼ぶ。ほかの値の場合、何もしない |
 | 3 | `TicketSaleInputScreen` を呼び、次のとおりに渡す |
 
 | `TicketSaleInputScreen` の引数 | 渡すもの |
 |---|---|
 | `uiState` | 1 で取り出した状態 |
+| `isNewTicketSale` | `ticketSaleId` が `null` の場合は `true`、`null` でない場合は `false` |
 | `eventNameState` | ViewModel の `eventNameState` |
 | `saleTypeState` | ViewModel の `saleTypeState` |
 | `oshiNameState` | ViewModel の `oshiNameState` |
@@ -861,6 +871,7 @@ everyMinuteFlow（今の時刻）──┘              （2.2.2）             
 | 開いたとき（すべて空、方式は未選択） | 「必須」が、イベント名、受付の種類、受付の方式に付く |
 | 何も入れずに保存を押したあと | イベント名、受付の種類、受付の方式の下にメッセージが出る |
 | 先着を選んでいる | 「必須」が申込開始の日時に付き、当落発表の日時の欄が出ない |
+| 編集で開き、読み終わったとき（抽選で、すべての項目が入っている） | 画面の名前が「受付を編集」になる。すべての欄に値が出る |
 
 ### 4.2 入力の ViewModel
 
@@ -871,12 +882,18 @@ everyMinuteFlow（今の時刻）──┘              （2.2.2）             
 （4.2.1）     （4.2.2）        │
 initialInput ──────────────────┤
 isCheckingInput ───────────────┼──→ 画面の状態 ──→ 画面
-saveStatus ────────────────────┘    （4.2.3）
+inputStatus ───────────────────┘    （4.2.3）
 ```
+
+| コンストラクタで受け取るもの | 型 | 意味 |
+|---|---|---|
+| `ticketSaleRepository` | `TicketSaleRepository` | 受付の Repository |
+| `savedStateHandle` | `SavedStateHandle` | 入力中の値を預けるところ |
+| `ticketSaleId` | `Long?` | 編集では直す受付の `id`、登録では `null`。`save` でも使うので、`private val` で持つ |
 
 #### 4.2.1 入力中の値
 
-| 値 | プロパティ | 型 | 登録での始めの値 | `SavedStateHandle` に預けるか | 画面から直接見えるか |
+| 値 | プロパティ | 型 | 始めの値 | `SavedStateHandle` に預けるか | 画面から直接見えるか |
 |---|---|---|---|---|---|
 | イベント名 | `eventNameState` | `TextFieldState` | 空 | 預ける | 見える |
 | 受付の種類 | `saleTypeState` | `TextFieldState` | 空 | 預ける | 見える |
@@ -887,7 +904,9 @@ saveStatus ────────────────────┘    �
 | 締切の日時 | `applicationDeadlineAt` | `Instant?` | `null` | 預ける | 見えない（`private`） |
 | 当落発表の日時 | `resultAnnouncementAt` | `Instant?` | `null` | 預ける | 見えない（`private`） |
 | 入力を確かめ続けているか | `isCheckingInput` | `Boolean` | `false` | 預ける | 見えない（`private`） |
-| 保存の進み具合（4.4） | `saveStatus` | `SaveStatus` | `EDITING` | 預けない | 見えない（`private`） |
+| 入力画面の段階（4.2.3） | `inputStatus` | `InputStatus` | `initialInput`（4.2.2）が `null` の場合は `LOADING`、`null` でない場合は `EDITING` | 預けない | 見えない（`private`） |
+
+編集では、始めの値で作ったあと、保存済みの値を読み込んで入れる（4.2.5）。
 
 イベント名、受付の種類、推し、申込 URL のほかは、Compose の状態（`mutableStateOf`）で持つ。預けるかどうかで、作り方が変わる。
 
@@ -895,14 +914,14 @@ saveStatus ────────────────────┘    �
 |---|---|---|
 | イベント名、受付の種類、推し、申込 URL | `savedStateHandle.saveable(saver = TextFieldState.Saver)` で、`TextFieldState` を作る | プロパティの名前から自動で付く |
 | 受付の方式、申込開始の日時、締切の日時、当落発表の日時、`isCheckingInput` | `savedStateHandle.saveable` で、`mutableStateOf` を作る | プロパティの名前から自動で付く |
-| `saveStatus` | `mutableStateOf` だけで作る | — |
+| `inputStatus` | `mutableStateOf` だけで作る | — |
 
 アプリが裏で止められて、戻ったときは、次の値から始める。
 
 | 値 | 始める値 |
 |---|---|
 | 預けるもの | 預けた値 |
-| 預けないもの | 表の「登録での始めの値」 |
+| 預けないもの | 表の「始めの値」 |
 
 #### 4.2.2 入力の写し
 
@@ -919,13 +938,29 @@ saveStatus ────────────────────┘    �
 | `applicationDeadlineAt` | `Instant?` | `applicationDeadlineAt` の値 | `null` |
 | `resultAnnouncementAt` | `Instant?` | `resultAnnouncementAt` の値 | `null` |
 
+`TicketSaleInput` は、`SavedStateHandle` に預けられるように、`java.io.Serializable` を実装する。
+
 入力を変えたかを調べるために、元の値を写しの形で 1 つ持つ。
 
-| 値 | プロパティ | 型 | 登録での値 | `SavedStateHandle` に預けるか | 画面から直接見えるか |
-|---|---|---|---|---|---|
-| 元の値 | `initialInput` | `TicketSaleInput`（`val`） | すべての項目が、上の表の「空のときの値」 | 預けない | 見えない（`private`） |
+| 値 | プロパティ | 型 | `SavedStateHandle` に預けるか | 画面から直接見えるか |
+|---|---|---|---|---|
+| 元の値 | `initialInput` | `TicketSaleInput?`（`var`） | 預ける。`savedStateHandle.saveable` で、`mutableStateOf` を作る | 見えない（`private`） |
 
-- `initialInput` は、`uiState` より上に置く
+| `ticketSaleId` | `initialInput` の始めの値 | そのあと |
+|---|---|---|
+| `null`（登録） | すべての項目が、上の表の「空のときの値」の写し | 変わらない |
+| `null` でない（編集） | `null`（まだ読み込んでいない） | 読み終わったら、読み込んだ受付の写しになる（4.2.5） |
+
+- `initialInput`、`inputStatus`、`uiState` は、この順に上から置く
+
+受付（`TicketSale`）から写しを作る関数（`TicketSale.toTicketSaleInput`）は、`TicketSaleInput.kt` に置く。公開範囲は `public`（何も書かない）。受け取るものはなく、`TicketSaleInput` を返す。
+
+| 写しの項目 | 受付の値 | 入れる値 |
+|---|---|---|
+| `eventName`、`saleType`、`saleMethod` | 常に | 受付の同じ名前の項目の値 |
+| `oshiName`、`applicationUrl` | `null` でない | 受付の同じ名前の項目の値 |
+| | `null` | `""` |
+| `applicationStartAt`、`applicationDeadlineAt`、`resultAnnouncementAt` | 常に | 受付の同じ名前の項目の値。`null` の場合は `null` |
 
 写しは、次のところで使う。
 
@@ -938,7 +973,18 @@ saveStatus ────────────────────┘    �
 
 #### 4.2.3 画面の状態
 
-画面の状態（`TicketSaleInputUiState`）は、写し、元の値（`initialInput`）、`isCheckingInput`、`saveStatus` から作る。
+入力画面の段階（`InputStatus`）は、`enum class` で作り、`TicketSaleInputUiState.kt` に置く。
+
+| 値 | 意味 | 次に変わるとき |
+|---|---|---|
+| `LOADING` | 読み込み中。編集で、保存済みの値をまだ読み終わっていない | 受付があったら `EDITING`、なかったら `NOT_FOUND` になる（4.2.5） |
+| `EDITING` | 入力中。まだ保存していない。登録と編集の両方で使う | 保存を押して、4.3 の決まりをすべて満たしている場合、`SAVING` になる |
+| `SAVING` | 保存中。データベースに書いている | 成功したら `SAVED`、直す受付がなかったら `NOT_FOUND`、ほかの理由で失敗したら `FAILED` になる（4.4） |
+| `FAILED` | 保存失敗。メッセージをまだ出し終えていない。入力は続けられる | メッセージが消えたら、`EDITING` になる。メッセージが消える前に保存を押して、4.3 の決まりをすべて満たしている場合、`SAVING` になる |
+| `SAVED` | 保存済み。書き終わった | 変わらない。画面を閉じる（4.6） |
+| `NOT_FOUND` | 直す受付がデータベースにない | 変わらない。一覧に戻る（4.6） |
+
+画面の状態（`TicketSaleInputUiState`）は、写し、元の値（`initialInput`）、`isCheckingInput`、`inputStatus` から作る。
 
 | 項目 | 型 | 条件 | 入れる値 |
 |---|---|---|---|
@@ -948,8 +994,9 @@ saveStatus ────────────────────┘    �
 | `resultAnnouncementAt` | `Instant?` | 常に（先着を選んでいるときも） | 写しの `resultAnnouncementAt` |
 | `messages` | `TicketSaleInputMessages` | `isCheckingInput` が `false` | すべての項目が `null` の `TicketSaleInputMessages()` |
 | | | `isCheckingInput` が `true` | 写しを `validateTicketSaleInput`（4.3）に渡した結果 |
-| `saveStatus` | `SaveStatus` | 常に | `saveStatus` の値 |
-| `isInputChanged` | `Boolean` | 写しが、元の値（`initialInput`）と同じ（`==`） | `false` |
+| `inputStatus` | `InputStatus` | 常に | `inputStatus` の値 |
+| `isInputChanged` | `Boolean` | 元の値（`initialInput`）が `null`（まだ読み込んでいない） | `false` |
+| | | 写しが、元の値（`initialInput`）と同じ（`==`） | `false` |
 | | | 写しが、元の値と違う。文字の欄に空白だけを打った場合も含む | `true` |
 
 画面の状態は、`uiState`（`StateFlow<TicketSaleInputUiState>`）で画面に渡す。`createUiState`（4.2.4）を `snapshotFlow` で囲んで変化を見張り、`stateIn` で `StateFlow` にする。次のときに作る。
@@ -957,7 +1004,7 @@ saveStatus ────────────────────┘    �
 | とき | 動き |
 |---|---|
 | 画面を開いたとき | そのときの値から作り、すぐに渡す |
-| 4.2.1 の表の値のどれか 1 つが変わったとき | 作り直して渡す |
+| 4.2.1 の表の値か、`initialInput` のどれか 1 つが変わったとき | 作り直して渡す |
 | 入力画面が見えなくなって 5 秒たったとき | 作り直すのを止める（`SharingStarted.WhileSubscribed(5_000)`） |
 | 止めたあと、入力画面が見えるようになったとき | そのときの値で作り直して渡す |
 
@@ -972,14 +1019,52 @@ saveStatus ────────────────────┘    �
 | `updateApplicationDeadlineAt` | `Instant?` | 締切の日時を選び終えた、または「×」を押した（`null` を渡す） | `applicationDeadlineAt` を引数の値に変える |
 | `updateResultAnnouncementAt` | `Instant?` | 当落発表の日時を選び終えた、または「×」を押した（`null` を渡す） | `resultAnnouncementAt` を引数の値に変える |
 | `save` | なし | 保存を押した | 4.4 |
-| `clearSaveFailure` | なし | 保存に失敗したメッセージが消えた | `saveStatus` が `FAILED` の場合、`EDITING` に変える。ほかの値の場合、何もしない |
+| `clearSaveFailure` | なし | 保存に失敗したメッセージが消えた | `inputStatus` が `FAILED` の場合、`EDITING` に変える。ほかの値の場合、何もしない |
 
 ViewModel の中だけで使う関数（`private`）は、次のとおり。
 
 | 関数 | 受け取るもの | 返すもの | 動き |
 |---|---|---|---|
 | `currentInput` | なし | `TicketSaleInput` | 今の入力中の値から、写しを作る（4.2.2 の表） |
-| `createUiState` | なし | `TicketSaleInputUiState` | `currentInput` で作った写し、`initialInput`、`isCheckingInput`、`saveStatus` から、画面の状態を作る（4.2.3 の表） |
+| `createUiState` | なし | `TicketSaleInputUiState` | `currentInput` で作った写し、`initialInput`、`isCheckingInput`、`inputStatus` から、画面の状態を作る（4.2.3 の表） |
+| `loadTicketSale` | 直す受付の `id`（`Long`） | なし | 保存済みの値を読み込み、入力中の値と `initialInput` に入れる（4.2.5） |
+
+`companion object` に、factory を返す関数を置く。
+
+| 関数 | 受け取るもの | 返すもの | 動き |
+|---|---|---|---|
+| `createFactory` | `ticketSaleId`（`Long?`） | `ViewModelProvider.Factory` | `viewModelFactory` と `initializer` で factory を作る。`initializer` の中で、`appContainer` の `ticketSaleRepository`、`createSavedStateHandle()` の結果、受け取った `ticketSaleId` を渡して、ViewModel を作る |
+
+#### 4.2.5 保存済みの値の読み込み
+
+ViewModel が作られたとき（`init`）に、読み込むかどうかを決める。`init` は、すべてのプロパティより下に置く。
+
+| 場面 | `ticketSaleId` | `initialInput` | 動き |
+|---|---|---|---|
+| 登録で開いた | `null` | `null` でない | 読み込まない |
+| 編集で初めて開いた | `null` でない | `null` | `loadTicketSale` を呼ぶ |
+| 編集で読み込んでいるあいだに裏で止められ、戻った | `null` でない | `null` | `loadTicketSale` を呼ぶ |
+| 編集で読み終わったあとに裏で止められ、戻った | `null` でない | `null` でない（預けた値） | 読み込まない。入力中の値は、預けた値のまま |
+
+- 画面を回転しても、ViewModel は作り直されないので、もう一度読み込まない
+
+`loadTicketSale` は、`viewModelScope.launch` の中で、`TicketSaleRepository` の `getById` を呼ぶ。結果で、次のとおりに動く。
+
+| `getById` の結果 | 動き |
+|---|---|
+| `null` でない | 下の「値を入れる順」のとおりに入れる |
+| `null` | `inputStatus` を `NOT_FOUND` に変える |
+| 例外が投げられた | 捕捉しない（異常終了） |
+
+値を入れる順は、次のとおり。
+
+| 順 | すること |
+|---|---|
+| 1 | 読み込んだ受付から、`toTicketSaleInput`（4.2.2）で写しを作る |
+| 2 | `eventNameState`、`saleTypeState`、`oshiNameState`、`applicationUrlState` に、写しの文字を `setTextAndPlaceCursorAtEnd` で入れる |
+| 3 | `saleMethod`、`applicationStartAt`、`applicationDeadlineAt`、`resultAnnouncementAt` に、写しの値を入れる |
+| 4 | `initialInput` に、写しを入れる |
+| 5 | `inputStatus` を `EDITING` に変える |
 
 ### 4.3 入力の決まりの知らせ方
 
@@ -1023,22 +1108,13 @@ ViewModel の中だけで使う関数（`private`）は、次のとおり。
 
 ### 4.4 保存を押したとき
 
-保存の進み具合（`saveStatus`）の値（`SaveStatus`）は、次のとおりとする。
+保存のボタンは、出ているあいだ、いつでも押せる。押すと、画面が ViewModel の `save` を呼ぶ。`save` の動きは、`inputStatus`（4.2.3）と入力で決まる。
 
-| 値 | 意味 | 次に変わるとき |
-|---|---|---|
-| `EDITING` | 入力中。まだ保存していない | 保存を押して、4.3 の決まりをすべて満たしている場合、`SAVING` になる |
-| `SAVING` | 保存中。データベースに書いている | 成功したら `SAVED`、失敗したら `FAILED` になる |
-| `FAILED` | 保存失敗。メッセージをまだ出し終えていない。入力は続けられる | メッセージが消えたら、`EDITING` になる。メッセージが消える前に保存を押して、4.3 の決まりをすべて満たしている場合、`SAVING` になる |
-| `SAVED` | 保存済み。書き終わった | 変わらない。画面を閉じる（4.6） |
-
-保存のボタンは、いつでも押せる。押すと、画面が ViewModel の `save` を呼ぶ。`save` の動きは、`saveStatus` と入力で決まる。
-
-| `saveStatus` | 4.3 の決まり | 動き |
+| `inputStatus` | 4.3 の決まり | 動き |
 |---|---|---|
 | `EDITING`、`FAILED` | すべて満たしている | 下の「保存の順」のとおりに保存する |
 | | 満たしていないものがある | 保存しない。`isCheckingInput` を `true` に変える（メッセージが出る。4.2.3） |
-| `SAVING`、`SAVED` | 確かめない | 保存の処理を始めない（続けて 2 回押しても、登録は 1 件） |
+| `LOADING`、`SAVING`、`SAVED`、`NOT_FOUND` | 確かめない | 保存の処理を始めない（続けて 2 回押しても、登録は 1 件） |
 
 - 「すべて満たしている」は、今の写しを `validateTicketSaleInput`（4.3）に渡した結果が、すべての項目が `null` の `TicketSaleInputMessages()` と等しい（`==`）こととする
 
@@ -1046,33 +1122,37 @@ ViewModel の中だけで使う関数（`private`）は、次のとおり。
 
 | 順 | 動かす場所 | すること |
 |---|---|---|
-| 1 | `viewModelScope.launch` の前 | `saveStatus` を `SAVING` に変える |
-| 2 | `viewModelScope.launch` の前 | `currentInput` で作った写しを、`toTicketSale` で受付（`TicketSale`）に変換する |
-| 3 | `viewModelScope.launch` の中 | `TicketSaleRepository` の `insert` に渡す（登録のとき） |
-| 4 | `viewModelScope.launch` の中 | `insert` の結果で、下の表のとおりに動く |
+| 1 | `viewModelScope.launch` の前 | `inputStatus` を `SAVING` に変える |
+| 2 | `viewModelScope.launch` の前 | `currentInput` で作った写しを、`toTicketSale` で受付（`TicketSale`）に変換する。`id` には、`ticketSaleId` が `null` の場合は `0`、`null` でない場合は `ticketSaleId` を渡す |
+| 3 | `viewModelScope.launch` の中 | 受付を `TicketSaleRepository` に渡す。`ticketSaleId` が `null` の場合は `insert`、`null` でない場合は `update` を呼ぶ |
+| 4 | `viewModelScope.launch` の中 | `insert` か `update` の結果で、下の表のとおりに動く |
 
-| `insert` の結果 | 動き |
+例外は、表の上から順に捕捉する。
+
+| `insert` か `update` の結果 | 動き |
 |---|---|
-| 成功した | `saveStatus` を `SAVED` に変える |
-| 取り消された（`CancellationException`）。保存中に入力画面が閉じられたときなど | `saveStatus` を変えず、例外を投げ直す |
-| ほかの例外（`Exception`）が投げられた | 例外を `Log.e` でログに残し、`saveStatus` を `FAILED` に変える |
+| 成功した | `inputStatus` を `SAVED` に変える |
+| 取り消された（`CancellationException`）。保存中に入力画面が閉じられたときなど | `inputStatus` を変えず、例外を投げ直す |
+| 直す受付がなかった（`TicketSaleNotFoundException`）。`update` だけが投げる | `inputStatus` を `NOT_FOUND` に変える |
+| ほかの例外（`Exception`）が投げられた | 例外を `Log.e` でログに残し、`inputStatus` を `FAILED` に変える |
 
 - ログのタグは `TicketSaleInputViewModel`、メッセージは「受付を保存できなかった」とする
-- 例外を捕捉するのは、`insert` だけにする。`toTicketSale` の例外は捕捉しない（異常終了）
+- 例外を捕捉するのは、`insert` と `update` だけにする。`toTicketSale` の例外は捕捉しない（異常終了）
 
-保存に失敗したメッセージは、描く関数（`TicketSaleInputScreen`）が、画面の状態の `saveStatus` を `LaunchedEffect` で見て出す。
+保存に失敗したメッセージは、描く関数（`TicketSaleInputScreen`）が、画面の状態の `inputStatus` を `LaunchedEffect` で見て出す。
 
 | とき | 動き |
 |---|---|
-| `saveStatus` が `FAILED` になった | 画面の下のメッセージ（Snackbar）で「保存できませんでした。もう一度お試しください」を出す。ボタンは付けない。短い時間（`SnackbarDuration.Short`）で消す |
+| `inputStatus` が `FAILED` になった | 画面の下のメッセージ（Snackbar）で「保存できませんでした。もう一度お試しください」を出す。ボタンは付けない。短い時間（`SnackbarDuration.Short`）で消す |
 | メッセージが消えた | ViewModel の `clearSaveFailure`（4.2.4）を呼ぶ |
 | メッセージが出ているあいだに、画面を回転した | 同じメッセージを、もう一度出す |
-| メッセージが出ているあいだに保存を押し、`saveStatus` が `SAVING` になった | メッセージを消す |
+| メッセージが出ているあいだに保存を押し、`inputStatus` が `SAVING` になった | メッセージを消す |
 
-`toTicketSale` は、写しを次のとおりに受付に変換する。
+`toTicketSale` は、`id`（`Long`。既定の値は `0`）を受け取り、写しを次のとおりに受付に変換する。
 
 | 項目 | 条件 | 保存する値 |
 |---|---|---|
+| `id` | 常に | 受け取った `id`。`0` の場合は、`insert` したときにデータベースが振る |
 | イベント名、受付の種類 | 常に | 前後の空白を除いた文字 |
 | 受付の方式 | 常に | 選んだ方式 |
 | 推し、申込 URL | 空、または空白だけ | `NULL` |
@@ -1219,6 +1299,7 @@ ViewModel の中だけで使う関数（`private`）は、次のとおり。
 |---|---|
 | 登録で保存した | 一覧に戻る。一覧には、保存した受付が並び順（2.2.2）どおりの位置に入っている |
 | 編集で保存した | 詳細に戻る。詳細には、直した値が出ている |
+| 編集で開いたとき、または保存を押したときに、直す受付がデータベースになかった（`inputStatus` が `NOT_FOUND`） | 確かめのダイアログを出さずに、一覧に戻る。メッセージは出さない |
 | 保存せずに戻る。`isInputChanged`（4.2.3）が `false` | そのまま 1 つ前の画面に戻る |
 | 保存せずに戻る。`isInputChanged` が `true` | 確かめのダイアログ（4.6.2）を出す。「破棄」で 1 つ前の画面に戻り、「キャンセル」で入力画面に残る |
 
@@ -1259,6 +1340,6 @@ ViewModel の中だけで使う関数（`private`）は、次のとおり。
 | 受付の読み込みに失敗する（一覧、詳細、編集） | データベースのファイルが壊れている | 例外を捕捉しない（異常終了） | なし |
 | 申込ページを開けない | ブラウザが入っていない、URL の形が正しくない | 詳細画面に残る | 申込ページを開けませんでした |
 | 詳細画面を開いたら、その受付がデータベースにない | アプリが裏で止められ、戻ってくるまでのあいだに受付が消えていた | 一覧に戻る | なし |
-| 入力画面を編集で開いたら、その受付がデータベースにない | 同上 | 一覧に戻る | なし |
-| 編集で保存を押したら、その受付がデータベースにない | 入力画面を開いているあいだに受付が消えていた | 一覧に戻る。入れた内容は残らない | なし |
+| 入力画面を編集で開いたら、その受付がデータベースにない | 詳細画面で編集を押してから、読み終わるまでのあいだに受付が消えていた | 一覧に戻る（4.2.5） | なし |
+| 編集で保存を押したら、その受付がデータベースにない | 入力画面を開いているあいだか、アプリが裏で止められているあいだに受付が消えていた | 一覧に戻る。入れた内容は残らない（4.4） | なし |
 | 削除のダイアログで「削除」を押したら、その受付がデータベースにない | ダイアログを開いているあいだに受付が消えていた | 一覧に戻る | なし |
