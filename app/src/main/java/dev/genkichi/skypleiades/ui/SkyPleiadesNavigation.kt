@@ -22,6 +22,14 @@ data object TicketSaleListKey : NavKey
 data class TicketSaleInputKey(val ticketSaleId: Long?) : NavKey
 
 /**
+ * 詳細画面を表すキー。
+ *
+ * [ticketSaleId] は、表示する受付の `id` を渡す。
+ */
+@Serializable
+data class TicketSaleDetailKey(val ticketSaleId: Long) : NavKey
+
+/**
  * アプリの遷移導線。バックスタックを持ち、末尾のキーに対応する画面を描画する。
  *
  * 各画面にはバックスタックを渡さない。画面で起きたことを関数で受け取り、ここでバックスタックを変更する。
@@ -37,6 +45,13 @@ fun SkyPleiadesNavigation() {
         }
     }
 
+    /** 一覧画面に戻る。先頭の一覧画面のキーだけを残し、ほかをすべて消す */
+    fun navigateToList() {
+        while (backStack.size > 1) {
+            backStack.removeLastOrNull()
+        }
+    }
+
     NavDisplay(
         backStack = backStack,
         // 渡したリストで既定の値が置き換わるので、既定の1つ目の値も追加する。（rememberSaveableStateHolderNavEntryDecorator()）
@@ -46,7 +61,12 @@ fun SkyPleiadesNavigation() {
         ),
         entryProvider = entryProvider {
             entry<TicketSaleListKey> {
-                TicketSaleListRoute(onAddClick = { backStack.add(TicketSaleInputKey(null)) })
+                TicketSaleListRoute(
+                    onTicketSaleClick = { id ->
+                        backStack.add(TicketSaleDetailKey(ticketSaleId = id))
+                    },
+                    onAddClick = { backStack.add(TicketSaleInputKey(ticketSaleId = null)) },
+                )
             }
 
             entry<TicketSaleInputKey> {
@@ -57,6 +77,14 @@ fun SkyPleiadesNavigation() {
                     onBack = {
                         navigateBack()
                     },
+                )
+            }
+
+            entry<TicketSaleDetailKey> { key ->
+                TicketSaleDetailRoute(
+                    ticketSaleId = key.ticketSaleId,
+                    onNotFound = { navigateToList() },
+                    onBack = { navigateBack() },
                 )
             }
         }

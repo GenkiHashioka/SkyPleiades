@@ -1,5 +1,6 @@
 package dev.genkichi.skypleiades.ui
 
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -30,9 +31,13 @@ import kotlin.time.Instant
  * 受付一覧画面。アプリからは、こちらを呼び出す。
  *
  * [TicketSaleListViewModel]を受け取り、状態を取り出して[TicketSaleListScreen]に渡す。
+ *
+ * @param onTicketSaleClick 受付を押したら、その受付の `id` を渡して呼び出す。
+ * @param onAddClick 追加のボタンを押したときに呼び出す。
  */
 @Composable
 fun TicketSaleListRoute(
+    onTicketSaleClick: (Long) -> Unit,
     onAddClick: () -> Unit,
     modifier: Modifier = Modifier,
     viewModel: TicketSaleListViewModel = viewModel(factory = TicketSaleListViewModel.Factory),
@@ -40,6 +45,7 @@ fun TicketSaleListRoute(
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     TicketSaleListScreen(
         uiState = uiState,
+        onTicketSaleClick = onTicketSaleClick,
         onAddClick = onAddClick,
         modifier = modifier,
     )
@@ -53,6 +59,7 @@ fun TicketSaleListRoute(
 @Composable
 fun TicketSaleListScreen(
     uiState: TicketSaleListUiState,
+    onTicketSaleClick: (Long) -> Unit,
     onAddClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -72,6 +79,7 @@ fun TicketSaleListScreen(
                 TicketSaleList(
                     upcomingTicketSales = uiState.upcomingTicketSales,
                     endedTicketSales = uiState.endedTicketSales,
+                    onTicketSaleClick = onTicketSaleClick,
                     modifier = Modifier.padding(innerPadding),
                 )
             }
@@ -88,6 +96,7 @@ fun TicketSaleListScreen(
 private fun TicketSaleList(
     upcomingTicketSales: List<TicketSale>,
     endedTicketSales: List<TicketSale>,
+    onTicketSaleClick: (Long) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     if (upcomingTicketSales.isEmpty()
@@ -113,7 +122,10 @@ private fun TicketSaleList(
                     items = upcomingTicketSales,
                     key = { it.id },
                 ) { upcomingTicketSale ->
-                    TicketSaleRow(ticketSale = upcomingTicketSale)
+                    TicketSaleRow(
+                        ticketSale = upcomingTicketSale,
+                        onClick = { onTicketSaleClick(upcomingTicketSale.id) },
+                    )
                 }
             }
 
@@ -125,7 +137,10 @@ private fun TicketSaleList(
                     items = endedTicketSales,
                     key = { it.id },
                 ) { endedTicketSale ->
-                    TicketSaleRow(ticketSale = endedTicketSale)
+                    TicketSaleRow(
+                        ticketSale = endedTicketSale,
+                        onClick = { onTicketSaleClick(endedTicketSale.id) }
+                    )
                 }
             }
         }
@@ -140,9 +155,14 @@ private fun TicketSaleList(
 @Composable
 private fun TicketSaleRow(
     ticketSale: TicketSale,
+    onClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    Column(modifier = modifier.fillMaxWidth()) {
+    Column(
+        modifier = modifier
+            .fillMaxWidth()
+            .clickable(onClick = onClick),
+    ) {
         Text(text = ticketSale.eventName)
 
         if (ticketSale.oshiName != null) {
@@ -199,6 +219,7 @@ private fun TicketSaleListScreenEmptyPreview() {
                 upcomingTicketSales = emptyList(),
                 endedTicketSales = emptyList(),
             ),
+            onTicketSaleClick = {},
             onAddClick = {},
         )
     }
@@ -235,6 +256,7 @@ private fun TicketSaleListScreenUpcomingTicketSalesEmptyPreview() {
                 upcomingTicketSales = emptyList(),
                 endedTicketSales = listOf(endedTicketSale1, endedTicketSale2, endedTicketSale3),
             ),
+            onTicketSaleClick = {},
             onAddClick = {},
         )
     }
@@ -283,6 +305,7 @@ private fun TicketSaleListScreenUpcomingAndEndedPreview() {
                 ),
                 endedTicketSales = listOf(endedTicketSale1),
             ),
+            onTicketSaleClick = {},
             onAddClick = {},
         )
     }
