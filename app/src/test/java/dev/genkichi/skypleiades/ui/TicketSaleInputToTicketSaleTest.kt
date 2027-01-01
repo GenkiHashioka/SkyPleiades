@@ -104,4 +104,13 @@ class TicketSaleInputToTicketSaleTest {
 
         assertNull(result.resultAnnouncementAt)
     }
+
+    @Test
+    fun `受け取ったidを受付に入れる`() {
+        val input = createTicketSaleInput()
+
+        val result = input.toTicketSale(id = 123L)
+
+        assertEquals(123L, result.id)
+    }
 }
