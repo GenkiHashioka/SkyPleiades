@@ -381,7 +381,7 @@ everyMinuteFlow（今の時刻）──┘              （2.2.2）             
 | | | | `null` | 未入力 |
 | ⑪ | — | `applicationUrl` | `null` でない | 開く |
 | | | | `null` | 出さない |
-| ⑫ | — | — | 常に | 削除（3.4） |
+| ⑫ | — | — | 常に | 削除（3.3） |
 
 - 横幅に収まらない文字は、折り返してすべて出す。「…」で省略しない
 
@@ -434,7 +434,7 @@ everyMinuteFlow（今の時刻）──┘              （2.2.2）             
 | 4 | `DetailItem` | 常に | `label` に「締切の日時」、`value` に⑧を渡す |
 | 5 | `DetailItem` | `saleMethod` が `LOTTERY` | `label` に「当落発表の日時」、`value` に⑨を渡す |
 | 6 | `Row` | 常に | 下の表のとおりに作る |
-| 7 | 削除のボタン | 常に | 3.4 |
+| 7 | 削除のボタン | 常に | 3.3 |
 
 6 の `Row` は、`verticalAlignment` に `Alignment.CenterVertically` を渡し、中に、左から順に置く。
 
@@ -530,7 +530,7 @@ everyMinuteFlow（今の時刻）──┘              （2.2.2）             
 |---|---|---|---|
 | `Loading` | `data object` | データベースから、まだ受付が届いていない | なし |
 | `Loaded` | `data class` | 受付が届いた | `ticketSale`（`TicketSale`） |
-| `NotFound` | `data object` | 受付がデータベースにない | なし |
+| `NotFound` | `data object` | 受付がデータベースにない。一覧に戻る | なし |
 
 #### 3.2.2 ViewModel（`TicketSaleDetailViewModel`）
 
@@ -558,30 +558,7 @@ everyMinuteFlow（今の時刻）──┘              （2.2.2）             
 |---|---|---|---|
 | `createFactory` | `ticketSaleId`（`Long`） | `ViewModelProvider.Factory` | `viewModelFactory` と `initializer` で factory を作る。`initializer` の中で、受け取った `ticketSaleId` と、`appContainer` の `ticketSaleRepository` を渡して、ViewModel を作る |
 
-### 3.3 画面の移り方とつなぐところ
-
-`SkyPleiadesNavigation.kt` に、詳細画面のキー（`TicketSaleDetailKey`）を足す。持つ値は `ticketSaleId`（`Long`）。
-
-`SkyPleiadesNavigation` の中に、`navigateBack` と並べて、次の関数を置く。
-
-| 関数 | 動き |
-|---|---|
-| `navigateToList` | バックスタックの先頭の `TicketSaleListKey` だけを残し、ほかをすべて消す |
-
-`entryProvider` の中では、次のとおりに渡す。
-
-| 画面 | 引数 | 渡すもの |
-|---|---|---|
-| `TicketSaleListRoute` | `onTicketSaleClick` | 受け取った `id` で `TicketSaleDetailKey` を作り、バックスタックの末尾に足す |
-| | `onAddClick` | `null` で `TicketSaleInputKey` を作り、バックスタックの末尾に足す |
-| `TicketSaleDetailRoute` | `ticketSaleId` | キーの `ticketSaleId` |
-| | `onEditClick` | キーの `ticketSaleId` で `TicketSaleInputKey` を作り、バックスタックの末尾に足す |
-| | `onNotFound` | `navigateToList` を呼ぶ |
-| | `onBack` | `navigateBack` を呼ぶ |
-| `TicketSaleInputRoute` | `onSaved` | `navigateBack` を呼ぶ |
-| | `onBack` | `navigateBack` を呼ぶ |
-
-### 3.4 削除
+### 3.3 削除
 
 ```
 「〇〇 3rd Live（ファンクラブ先行）」を削除しますか？

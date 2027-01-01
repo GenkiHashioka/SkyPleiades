@@ -155,16 +155,32 @@ Jetpack Navigation 3 を使い、今までに開いた画面の履歴（バッ�
 - バックスタックは、`SkyPleiadesNavigation` の中で `rememberNavBackStack(TicketSaleListKey)` で作る
 - 画面には、バックスタックもキーも渡さない。キーが持つ値（`ticketSaleId`）は、値だけを引数で渡す。画面は、押されたことなどを引数の関数（`onTicketSaleClick` など）で伝え、`SkyPleiadesNavigation` がバックスタックを変える
 
-### 3.2 バックスタックの変え方
+### 3.2 操作と移る先
 
-| 起きたこと | 変え方 |
+画面で起きたことごとに、移る先と、バックスタックの変え方を決める。「画面の引数」は、ViewModel とつなぐ関数（`<画面>Route`）の引数を指す。
+
+| 今の画面 | 起きたこと | 移る先 | 画面の引数 | バックスタックの変え方 |
+|---|---|---|---|---|
+| 一覧 | 受付を押した | 詳細 | `onTicketSaleClick` | 末尾に `TicketSaleDetailKey`（押した受付の `id`）を足す |
+| | 追加のボタンを押した | 入力（登録） | `onAddClick` | 末尾に `TicketSaleInputKey`（`null`）を足す |
+| 詳細 | 編集を押した | 入力（編集） | `onEditClick` | 末尾に `TicketSaleInputKey`（出している受付の `id`）を足す |
+| | 戻るボタンを押した | 一覧 | `onBack` | `navigateBack` を呼ぶ |
+| | 受付がデータベースにない | 一覧 | `onNotFound` | `navigateToList` を呼ぶ |
+| | 受付を削除した | 一覧 | [受付の詳細設計書](design/ticket-sale.md) の 3.3 | `navigateToList` を呼ぶ |
+| 入力（登録） | 保存できた | 一覧 | `onSaved` | `navigateBack` を呼ぶ |
+| | 保存せずに戻る | 一覧 | `onBack` | `navigateBack` を呼ぶ |
+| 入力（編集） | 保存できた | 詳細 | `onSaved` | `navigateBack` を呼ぶ |
+| | 保存せずに戻る | 詳細 | `onBack` | `navigateBack` を呼ぶ |
+| | 直す受付がデータベースにない | 一覧 | `onNotFound` | `navigateToList` を呼ぶ |
+
+戻る動きは、`SkyPleiadesNavigation` の中に置く、次の関数で行う。
+
+| 関数 | 動き |
 |---|---|
-| 一覧で受付を押した | 末尾に `TicketSaleDetailKey`（押した受付の `id`）を足す |
-| 一覧で追加のボタンを押した | 末尾に `TicketSaleInputKey`（`null`）を足す |
-| 詳細で編集を押した | 末尾に `TicketSaleInputKey`（出している受付の `id`）を足す |
-| 1 つ前の画面に戻る（戻る操作、登録や編集の保存） | 末尾を 1 つ消す |
-| 一覧に戻る（削除、受付がデータベースにない） | 先頭の `TicketSaleListKey` だけを残し、ほかをすべて消す |
+| `navigateBack` | バックスタックの末尾を 1 つ消す。残りが 1 つの場合は、何もしない |
+| `navigateToList` | 先頭の `TicketSaleListKey` だけを残し、ほかをすべて消す |
 
+- 端末の戻る操作では、表示係（`NavDisplay`）が末尾を 1 つ消す。一覧では、アプリが閉じる
 - バックスタックは、空にしない
 
 ### 3.3 ViewModel を持つ範囲
