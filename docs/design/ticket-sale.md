@@ -28,7 +28,7 @@
 
 ### 1.2 逃すと終わる時点
 
-受付ごとに、逃すと申し込めなくなる時点を 1 つ決める。一覧の並べ方（2 章）に使う。
+受付ごとに、逃すと申し込めなくなる時点を 1 つ決める。一覧の並べ方（2.2.2）に使う。
 
 | 方式 | 逃すと終わる時点 |
 |---|---|
@@ -37,7 +37,7 @@
 
 逃すと終わる時点は、受付の拡張プロパティ（`cutoffAt`）で取り出す。
 
-入力画面で確かめるので、逃すと終わる時点は、どの受付にも必ずある。それでも `NULL` だった受付は、2.1 と 2.2 のとおりに扱う。
+入力画面で確かめるので、逃すと終わる時点は、どの受付にも必ずある。それでも `NULL` だった受付は、2.1 の④と 2.2.2 のとおりに扱う。
 
 ### 1.3 データの読み書き
 
@@ -65,7 +65,7 @@ DAO は、次の操作を持つ。
 | 受付を直す | `update` | 直した行の数（`Int`）。対象がなければ `0` |
 | 受付を消す | `delete` | 消した行の数（`Int`）。対象がなければ `0` |
 
-- すべての受付を読むときは、DAO も Repository も並べ替えない（2.1）
+- すべての受付を読むときは、DAO も Repository も並べ替えない（2.2.2）
 - 1 回だけ読む操作と、書き込みの操作は、DAO も Repository も `suspend` にする
 - Repository は、DAO の `update` と `delete` が `0` を返したら、`TicketSaleNotFoundException`（`Exception` を継承する）を投げる
 - Room や SQLite の例外（端末の空き容量がないときなど）は、Repository では捕まえず、そのまま ViewModel に届ける。画面での知らせ方は 5 章
@@ -97,93 +97,233 @@ DAO は、次の操作を持つ。
 
 ## 2. 一覧
 
-### 2.1 並べ方
+登録した受付を、逃すと終わる時点（1.2）が近い順に並べる。
 
-- 逃すと終わる時点（1.2。抽選では締切の日時、先着では申込開始の日時）の 1 分が終わっていない受付を、今より先の受付とし、その時点が近い順に並べる。時点に 1 分を足した時刻が今以前になったら、終わった受付とする
-- 終わった受付は、いちばん下に「終わった受付」としてまとめる。中は、終わったのが新しい順に並べる
-- 逃すと終わる時点が `NULL` の受付は、今より先の受付の最後に並べる
-- 逃すと終わる時点が同じ受付は、登録した順（`id` の小さい順）に並べる。今より先の受付でも、終わった受付でも同じ
-- 並べ替えと、「終わった受付」への振り分けは、一覧の ViewModel で行う。DAO と Repository は、並べ替えずにすべての受付を返す
-- 今の時刻は、一覧を出しているあいだ毎分 0 秒に取り直し、並べ替えと振り分けをやり直す。受付が変わったときにも、やり直す
-
-### 2.2 1 行に出すもの
-
-今より先の受付も、終わった受付も、1 件を次の形で出す。
+### 2.1 画面に出すもの
 
 ```
 ① 〇〇 3rd Live
 ② 宝鐘マリン
-③ ファンクラブ先行・④ 抽選
-⑤ 締切 ⑥ 2027-01-20 23:59
+③ ファンクラブ先行・抽選
+④ 締切 2027-01-20 23:59
+
+⑤ 終わった受付
+   △△ 2nd Live
+   一般・先着
+   申込開始 2026-12-01 10:00
+
+                  [⑥ 受付を追加]
 ```
 
 番号は、下の表と対応させるためのもので、画面には出さない。
 
-| 番号 | 出すもの | 元の項目 | 条件 | 出す文字 |
-|---|---|---|---|---|
-| ① | イベント名 | `eventName` | 常に | 値のまま |
-| ② | 推し | `oshiName` | `NULL` でない | 値のまま |
-| | | | `NULL` | 何も出さない。段を詰めて、①のすぐ下に③を出す |
-| ③ | 受付の種類 | `saleType` | 常に | 値のまま。後ろに「・」を付け、④を続ける |
-| ④ | 受付の方式 | `saleMethod` | `LOTTERY` | 抽選 |
-| | | | `FIRST_COME` | 先着 |
-| ⑤ | 逃すと終わる時点（1.2）の見出し | `saleMethod` | `LOTTERY` | 締切 |
-| | | | `FIRST_COME` | 申込開始 |
-| ⑥ | 逃すと終わる時点（1.2） | `cutoffAt` | `NULL` でない | 端末のタイムゾーンで見た日時を、`2027-01-20 23:59` の形（年は 4 桁、月・日・時・分は 2 桁、時刻は 24 時間）で出す |
-| | | | `NULL` | 未入力 |
+①〜④は、受付 1 件分。今より先の受付も、終わった受付も、同じ形で出す。押すと、詳細画面（3 章）を開く。
 
-- ⑤と⑥のあいだは、半角の空白を 1 つ空ける
-- どの段も左にそろえる。横幅に収まらないときは、その段の中で折り返して、すべての文字を出す。「…」で省略しない
-
-申込 URL と、逃すと終わる時点ではないほうの日時は、一覧には出さず、詳細（3 章）で見る。
-
-### 2.3 一覧の状態
-
-一覧の ViewModel は、次のどちらかの状態（`TicketSaleListUiState`）を画面に渡す。
-
-| 状態 | 意味 | 持つもの |
-|---|---|---|
-| 読み込み中（`Loading`） | データベースから、まだ受付が届いていない | なし |
-| 読み込み済み（`Loaded`） | 受付が届き、並べ替えと振り分けが済んだ | 今より先の受付（`upcomingTicketSales`）。終わった受付（`endedTicketSales`） |
-
-- 一覧を開いたときは、読み込み中から始める
-- 並べ替えと振り分けは、受付の一覧と今の時刻を受け取って読み込み済みの状態を返す関数（`arrangeTicketSales`）で行う。この関数の中では、今の時刻を取らない
-- 一覧の ViewModel は、受付の `Flow` と、今の時刻を流す `Flow` を組み合わせ（`combine`）、どちらかが値を流すたびに `arrangeTicketSales` を呼ぶ
-- 今の時刻を流す `Flow` は、見張り始めたときに待たずに 1 回流し、そのあとは毎分 0 秒に流す
-- 一覧画面が見えなくなって 5 秒たったら、受付と今の時刻の見張りを止める（`SharingStarted.WhileSubscribed(5_000)`）。見えるようになったら見張り直し、そのときの今の時刻で並べ直す
-
-状態ごとに、画面には次のものを出す。追加のボタン（2.4）は、どの状態でも出す。
-
-| 状態 | 画面に出すもの |
-|---|---|
-| 読み込み中 | 追加のボタンのほかは、何も出さない |
-| 読み込み済み。今より先の受付も、終わった受付も 0 件 | 画面の中央に「登録した受付はありません」 |
-| 読み込み済み。今より先の受付が 0 件で、終わった受付がある | 今より先の受付を並べる場所に「今より先の受付はありません」。その下に、「終わった受付」の見出しと、終わった受付 |
-| 読み込み済み。今より先の受付がある | 今より先の受付。終わった受付があれば、その下に「終わった受付」の見出しと、終わった受付 |
-
-### 2.4 追加のボタン
-
-| 項目 | 内容 |
-|---|---|
-| 部品 | `ExtendedFloatingActionButton`。画面の枠（`Scaffold`）の `floatingActionButton` に入れる |
-| 位置 | 画面の右下 |
-| 出す文字 | 受付を追加 |
-| 出す条件 | 常に |
-| 押したとき | 入力画面（4 章）を、登録で開く |
-
-- 受付を並べるリストの下に、88dp の余白を付ける。いちばん下までスクロールしたとき、最後の受付がボタンに隠れないようにする
-
-### 2.5 受付を押したとき
-
-今より先の受付も、終わった受付も、押すと詳細画面（3 章）を開く。押した受付の `id` を、次の順に外側へ渡す。
-
-| 順 | 関数 | 足す引数 | 渡すもの、すること |
+| 番号 | 元の項目 | 条件 | 出す文字 |
 |---|---|---|---|
-| 1 | `TicketSaleRow` | `onClick: () -> Unit` | `Column` の `modifier` を、受け取った `modifier` に `fillMaxWidth()`、`clickable(onClick = onClick)` をこの順に足したものにする |
-| 2 | `TicketSaleList` | `onTicketSaleClick: (Long) -> Unit` | `TicketSaleRow` の `onClick` で、その行の受付の `id` を渡して `onTicketSaleClick` を呼ぶ |
-| 3 | `TicketSaleListScreen` | `onTicketSaleClick: (Long) -> Unit` | `TicketSaleList` に、そのまま渡す |
-| 4 | `TicketSaleListRoute` | `onTicketSaleClick: (Long) -> Unit` | `TicketSaleListScreen` に、そのまま渡す |
-| 5 | `SkyPleiadesNavigation` | — | 3.3 |
+| ① | `eventName` | 常に | 値のまま |
+| ② | `oshiName` | `null` でない | 値のまま |
+| | | `null` | 何も出さない。段を詰めて、①のすぐ下に③を出す |
+| ③ | `saleType`、`saleMethod` | 常に | `saleType` の値、「・」、`saleMethod` の `label`（1.4）を続けた文字 |
+| ④ | `saleMethod`、`cutoffAt`（1.2） | `saleMethod` が `LOTTERY` | 「締切」、半角の空白 1 つ、`cutoffAt` を `formatDateTime`（1.4）に渡した結果を続けた文字。`cutoffAt` が `null` の場合は「締切 未入力」 |
+| | | `saleMethod` が `FIRST_COME` | 「申込開始」、半角の空白 1 つ、`cutoffAt` を `formatDateTime` に渡した結果を続けた文字。`cutoffAt` が `null` の場合は「申込開始 未入力」 |
+
+- どの段も左にそろえる。横幅に収まらない文字は、折り返してすべて出す。「…」で省略しない
+- 申込 URL と、逃すと終わる時点ではないほうの日時は、一覧には出さない
+
+⑤と⑥は、次のとおり。
+
+| 番号 | 出すもの | 条件 | 出す文字 | 押したとき |
+|---|---|---|---|---|
+| ⑤ | 終わった受付の見出し | `endedTicketSales`（2.2.1）が 1 件以上 | 終わった受付 | — |
+| ⑥ | 追加のボタン。画面の右下に置く | 常に | 受付を追加 | 入力画面（4 章）を、登録で開く |
+
+#### 2.1.1 受付の 1 行（`TicketSaleRow`）
+
+公開範囲：`private`（`TicketSaleListScreen.kt` の中だけで使う）
+
+```
+〇〇 3rd Live
+宝鐘マリン
+ファンクラブ先行・抽選
+締切 2027-01-20 23:59
+```
+
+| 受け取るもの | 型 | 意味 |
+|---|---|---|
+| `ticketSale` | `TicketSale` | 出す受付 |
+| `onClick` | `() -> Unit` | この行を押したときに呼ぶ |
+| `modifier` | `Modifier` | 既定の値は `Modifier` |
+
+`Column` を 1 つ置き、`modifier` に、受け取った `modifier` へ `fillMaxWidth()`、`clickable(onClick = onClick)` をこの順に足したものを渡す。中に、上から順に置く。日時の `zoneId` には、`ZoneId.systemDefault()` を渡す。
+
+| 順 | 部品 | 条件 | 文字 |
+|---|---|---|---|
+| 1 | `Text` | 常に | 2.1 の① |
+| 2 | `Text` | `oshiName` が `null` でない | 2.1 の② |
+| 3 | `Text` | 常に | 2.1 の③ |
+| 4 | `Text` | 常に | 2.1 の④ |
+
+#### 2.1.2 受付の一覧（`TicketSaleList`）
+
+公開範囲：`private`（`TicketSaleListScreen.kt` の中だけで使う）
+
+| 受け取るもの | 型 | 意味 |
+|---|---|---|
+| `upcomingTicketSales` | `List<TicketSale>` | 今より先の受付 |
+| `endedTicketSales` | `List<TicketSale>` | 終わった受付 |
+| `onTicketSaleClick` | `(Long) -> Unit` | 受付を押したときに呼ぶ。押した受付の `id` を渡す |
+| `modifier` | `Modifier` | 既定の値は `Modifier` |
+
+受け取った順のまま出し、並べ替えない。
+
+| `upcomingTicketSales` | `endedTicketSales` | 置くもの |
+|---|---|---|
+| 0 件 | 0 件 | `Box`。`modifier` は、受け取った `modifier` に `fillMaxSize()` を足したもの。`contentAlignment` は `Alignment.Center`。中に「登録した受付はありません」の `Text` を置く |
+| 上のほか | | `LazyColumn`。`modifier` は、受け取った `modifier`。`contentPadding` は `PaddingValues(bottom = 88.dp)`（最後の受付が、追加のボタンに隠れないようにする） |
+
+`LazyColumn` の中に、上から順に置く。
+
+| 順 | 置くもの | 条件 | 内容 |
+|---|---|---|---|
+| 1 | `item` | `upcomingTicketSales` が 0 件 | 「今より先の受付はありません」の `Text` |
+| | `items` | `upcomingTicketSales` が 1 件以上 | 受付ごとに `TicketSaleRow`（2.1.1）を置く。`key` は受付の `id` |
+| 2 | `item` | `endedTicketSales` が 1 件以上 | 「終わった受付」の `Text` |
+| 3 | `items` | `endedTicketSales` が 1 件以上 | 受付ごとに `TicketSaleRow` を置く。`key` は受付の `id` |
+
+| `TicketSaleRow` の引数 | 渡すもの |
+|---|---|
+| `ticketSale` | その行の受付 |
+| `onClick` | その行の受付の `id` を渡して、`onTicketSaleClick` を呼ぶ |
+
+#### 2.1.3 描く関数（`TicketSaleListScreen`）
+
+公開範囲：`public`（Kotlin の既定。何も書かない）
+
+| 受け取るもの | 型 | 意味 |
+|---|---|---|
+| `uiState` | `TicketSaleListUiState` | 画面の状態（2.2.1） |
+| `onTicketSaleClick` | `(Long) -> Unit` | 受付を押したときに呼ぶ。押した受付の `id` を渡す |
+| `onAddClick` | `() -> Unit` | 追加のボタンを押したときに呼ぶ |
+| `modifier` | `Modifier` | 既定の値は `Modifier` |
+
+`Scaffold` を 1 つ置き、次のとおりに渡す。
+
+| `Scaffold` の引数 | 渡すもの |
+|---|---|
+| `modifier` | 受け取った `modifier` |
+| `floatingActionButton` | `ExtendedFloatingActionButton`。押したら `onAddClick` を呼ぶ。文字は「受付を追加」 |
+
+`Scaffold` の中身は、`uiState` で決める。
+
+| `uiState` | 出すもの |
+|---|---|
+| `Loading` | 何も出さない |
+| `Loaded` | `TicketSaleList`（2.1.2）。`upcomingTicketSales` に `uiState.upcomingTicketSales`、`endedTicketSales` に `uiState.endedTicketSales`、`onTicketSaleClick` に受け取った `onTicketSaleClick`、`modifier` に `Modifier.padding(innerPadding)` を渡す |
+
+#### 2.1.4 ViewModel とつなぐ関数（`TicketSaleListRoute`）
+
+公開範囲：`public`（Kotlin の既定。何も書かない）
+
+| 受け取るもの | 型 | 意味 |
+|---|---|---|
+| `onTicketSaleClick` | `(Long) -> Unit` | 受付を押したときに呼ぶ。押した受付の `id` を渡す |
+| `onAddClick` | `() -> Unit` | 追加のボタンを押したときに呼ぶ |
+| `modifier` | `Modifier` | 既定の値は `Modifier` |
+| `viewModel` | `TicketSaleListViewModel` | 既定の値は `viewModel(factory = TicketSaleListViewModel.Factory)` |
+
+上から順に、次のことをする。
+
+| 順 | すること |
+|---|---|
+| 1 | ViewModel の `uiState` を、`collectAsStateWithLifecycle()` で取り出す |
+| 2 | `TicketSaleListScreen` を呼び、`uiState`、`onTicketSaleClick`、`onAddClick`、`modifier` を渡す |
+
+#### 2.1.5 プレビュー
+
+公開範囲：`private`
+
+| 状態 | 確かめること |
+|---|---|
+| 今より先の受付も、終わった受付も 0 件 | 画面の中央に「登録した受付はありません」が出る |
+| 今より先の受付が 0 件で、終わった受付がある | 「今より先の受付はありません」の下に、「終わった受付」の見出しと受付が出る |
+| 今より先の受付も、終わった受付もある。推しが `null` の受付と、`cutoffAt` が `null` の受付を含む | 推しの段が詰まる。日時が「未入力」になる |
+
+### 2.2 一覧の ViewModel
+
+```
+observeAll（受付） ──────────┐
+                             ├─（combine）─→ arrangeTicketSales ──→ 画面の状態 ──→ 画面
+everyMinuteFlow（今の時刻）──┘              （2.2.2）              （2.2.1）
+（2.2.3）
+```
+
+#### 2.2.1 画面の状態（`TicketSaleListUiState`）
+
+`sealed interface` で作り、`TicketSaleListUiState.kt` に置く。
+
+| 状態 | 種類 | 意味 | 持つもの |
+|---|---|---|---|
+| `Loading` | `data object` | データベースから、まだ受付が届いていない | なし |
+| `Loaded` | `data class` | 受付が届き、並べ替えと振り分けが済んだ | `upcomingTicketSales`（今より先の受付。`List<TicketSale>`）、`endedTicketSales`（終わった受付。`List<TicketSale>`） |
+
+#### 2.2.2 並べ方（`arrangeTicketSales`）
+
+公開範囲：`public`（Kotlin の既定。何も書かない）。`TicketSaleListUiState.kt` に置く。
+
+| 受け取るもの | 型 | 意味 |
+|---|---|---|
+| `ticketSales` | `List<TicketSale>` | すべての受付 |
+| `now` | `Instant` | 今の時刻。この関数の中では、今の時刻を取らない |
+
+返すもの：`TicketSaleListUiState.Loaded`
+
+受付を、`cutoffAt`（1.2。抽選では締切の日時、先着では申込開始の日時）で 2 つに分ける。
+
+| `cutoffAt` | 入れる先 |
+|---|---|
+| `null` | `upcomingTicketSales` |
+| `cutoffAt` に 1 分を足した時刻が、`now` より後 | `upcomingTicketSales` |
+| `cutoffAt` に 1 分を足した時刻が、`now` と同じか、前 | `endedTicketSales` |
+
+分けたあと、次のとおりに並べる。
+
+| 並べるもの | 1 番目の決まり | `cutoffAt` が `null` の受付 | `cutoffAt` が同じ受付 |
+|---|---|---|---|
+| `upcomingTicketSales` | `cutoffAt` が早い順 | 最後 | `id` の小さい順（登録した順） |
+| `endedTicketSales` | `cutoffAt` が遅い順（終わったのが新しい順） | 入らない | `id` の小さい順（登録した順） |
+
+#### 2.2.3 今の時刻（`everyMinuteFlow`）
+
+公開範囲：`private`（`TicketSaleListViewModel.kt` の中だけで使う）
+
+受け取るもの：なし。返すもの：`Flow<Instant>`
+
+| とき | 流すもの |
+|---|---|
+| 見張り始めたとき | そのときの今の時刻を、待たずに 1 回流す |
+| そのあと、毎分 0 秒 | そのときの今の時刻 |
+
+#### 2.2.4 ViewModel（`TicketSaleListViewModel`）
+
+| コンストラクタで受け取るもの | 型 | 意味 |
+|---|---|---|
+| `ticketSaleRepository` | `TicketSaleRepository` | 受付の Repository |
+
+画面には、`uiState`（`StateFlow<TicketSaleListUiState>`）を渡す。Repository の `observeAll` と `everyMinuteFlow`（2.2.3）を `combine` で組み合わせ、どちらかが値を流すたびに `arrangeTicketSales`（2.2.2）を呼び、`stateIn` で `StateFlow` にする。
+
+| `stateIn` の引数 | 渡すもの |
+|---|---|
+| `scope` | `viewModelScope` |
+| `started` | `SharingStarted.WhileSubscribed(5_000)` |
+| `initialValue` | `Loading` |
+
+| とき | 動き |
+|---|---|
+| 一覧画面が見えなくなって 5 秒たった | 受付と今の時刻の見張りを止める |
+| 止めたあと、一覧画面が見えるようになった | 見張り直し、そのときの今の時刻で並べ直す |
+
+`companion object` に、factory のプロパティ（`Factory`）を置く。
 
 ## 3. 詳細
 
@@ -433,9 +573,12 @@ DAO は、次の操作を持つ。
 | 画面 | 引数 | 渡すもの |
 |---|---|---|
 | `TicketSaleListRoute` | `onTicketSaleClick` | 受け取った `id` で `TicketSaleDetailKey` を作り、バックスタックの末尾に足す |
+| | `onAddClick` | `null` で `TicketSaleInputKey` を作り、バックスタックの末尾に足す |
 | `TicketSaleDetailRoute` | `ticketSaleId` | キーの `ticketSaleId` |
 | | `onEditClick` | キーの `ticketSaleId` で `TicketSaleInputKey` を作り、バックスタックの末尾に足す |
 | | `onNotFound` | `navigateToList` を呼ぶ |
+| | `onBack` | `navigateBack` を呼ぶ |
+| `TicketSaleInputRoute` | `onSaved` | `navigateBack` を呼ぶ |
 | | `onBack` | `navigateBack` を呼ぶ |
 
 ### 3.4 削除
@@ -898,7 +1041,7 @@ ViewModel の中だけで使う関数（`private`）は、次のとおり。
 | 当落発表の日時 | 抽選、未選択 | 締切の日時と当落発表の日時が両方入っていたら、締切の日時が当落発表の日時より前。同じ日時は認めない | 当落発表の日時は、締切の日時より後にしてください |
 
 - 「すべて」は、抽選、先着、未選択（方式をまだ選んでいない）の 3 つを指す
-- 今より前の日時（すでに過ぎた日時）も、そのまま保存できる。保存した受付は、一覧の「終わった受付」に並ぶ（2.1）
+- 今より前の日時（すでに過ぎた日時）も、そのまま保存できる。保存した受付は、一覧の「終わった受付」に並ぶ（2.2.2）
 - 決まりを確かめる関数（`validateTicketSaleInput`）は、入力の写しを受け取り、項目ごとのメッセージ（`TicketSaleInputMessages`）を返す。満たしている項目のメッセージは `null` にする
 
 ### 4.4 保存を押したとき
@@ -1097,7 +1240,7 @@ ViewModel の中だけで使う関数（`private`）は、次のとおり。
 
 | 場面 | 動き |
 |---|---|
-| 登録で保存した | 一覧に戻る。一覧には、保存した受付が並び順（2.1）どおりの位置に入っている |
+| 登録で保存した | 一覧に戻る。一覧には、保存した受付が並び順（2.2.2）どおりの位置に入っている |
 | 編集で保存した | 詳細に戻る。詳細には、直した値が出ている |
 | 保存せずに戻る。`isInputChanged`（4.2.3）が `false` | そのまま 1 つ前の画面に戻る |
 | 保存せずに戻る。`isInputChanged` が `true` | 確かめのダイアログ（4.6.2）を出す。「破棄」で 1 つ前の画面に戻り、「キャンセル」で入力画面に残る |
