@@ -3,8 +3,11 @@ package dev.genkichi.skypleiades.ui
 import dev.genkichi.skypleiades.data.SaleMethod
 import kotlin.time.Instant
 
-/** 保存の進み具合。 */
-enum class SaveStatus {
+/** 入力画面の段階。 */
+enum class InputStatus {
+    /** 読み込み中。編集で、保存済みの値をまだ読み終わっていない。 */
+    LOADING,
+
     /** 入力中。まだ保存していない。 */
     EDITING,
 
@@ -16,6 +19,9 @@ enum class SaveStatus {
 
     /** 保存済み。 */
     SAVED,
+
+    /** 直す受付がデータベースにない。 */
+    NOT_FOUND,
 }
 
 /**
@@ -29,6 +35,6 @@ data class TicketSaleInputUiState(
     val applicationDeadlineAt: Instant?,
     val resultAnnouncementAt: Instant?,
     val messages: TicketSaleInputMessages,
-    val saveStatus: SaveStatus,
+    val inputStatus: InputStatus,
     val isInputChanged: Boolean,
 )

@@ -75,8 +75,8 @@ class TicketSaleInputViewModel(
      */
     private var isCheckingInput by savedStateHandle.saveable { mutableStateOf(false) }
 
-    /** 保存の進み具合。 `SavedStateHandle` には預けない。 */
-    private var saveStatus: SaveStatus by mutableStateOf(SaveStatus.EDITING)
+    /** 入力画面の段階。 `SavedStateHandle` には預けない。 */
+    private var inputStatus: InputStatus by mutableStateOf(InputStatus.EDITING)
 
     /**
      * 画面を開いた時の入力の写し。入力を変えたかどうかを調べるために、今の写しと比べる。
@@ -131,7 +131,7 @@ class TicketSaleInputViewModel(
      * 決まりを満たしていれば保存し、満たしていなければメッセージを出す。保存中と保存済みであれば、保存処理を開始せずに終了する。
      */
     fun save() {
-        if (saveStatus == SaveStatus.SAVING || saveStatus == SaveStatus.SAVED) return
+        if (inputStatus == InputStatus.SAVING || inputStatus == InputStatus.SAVED) return
 
         val ticketSaleInput = currentInput()
 
@@ -140,19 +140,19 @@ class TicketSaleInputViewModel(
             return
         }
 
-        saveStatus = SaveStatus.SAVING
+        inputStatus = InputStatus.SAVING
 
         val ticketSale = ticketSaleInput.toTicketSale()
         viewModelScope.launch {
             try {
                 ticketSaleRepository.insert(ticketSale)
-                saveStatus = SaveStatus.SAVED
+                inputStatus = InputStatus.SAVED
             } catch (cancellationException: CancellationException) {
                 // coroutine取消時の合図のため、失敗として扱わずに投げ直す。
                 throw cancellationException
             } catch (exception: Exception) {
                 Log.e("TicketSaleInputViewModel", "受付を保存できなかった", exception)
-                saveStatus = SaveStatus.FAILED
+                inputStatus = InputStatus.FAILED
             }
         }
     }
@@ -160,12 +160,12 @@ class TicketSaleInputViewModel(
     /**
      * 保存に失敗したことを、画面で知らせ終えたときに呼び出す。
      *
-     * [saveStatus] が `FAILED` の場合だけ、 `EDITING` に戻す。
+     * [inputStatus] が `FAILED` の場合だけ、 `EDITING` に戻す。
      * 知らせている間に次の保存が始まっていたら、 `SAVING` のまま変更しない。
      */
     fun clearSaveFailure() {
-        if (saveStatus == SaveStatus.FAILED) {
-            saveStatus = SaveStatus.EDITING
+        if (inputStatus == InputStatus.FAILED) {
+            inputStatus = InputStatus.EDITING
         }
     }
 
@@ -179,7 +179,7 @@ class TicketSaleInputViewModel(
             applicationDeadlineAt = input.applicationDeadlineAt,
             resultAnnouncementAt = input.resultAnnouncementAt,
             messages = if (isCheckingInput) validateTicketSaleInput(input) else TicketSaleInputMessages(),
-            saveStatus = saveStatus,
+            inputStatus = inputStatus,
             isInputChanged = input != initialInput
         )
     }

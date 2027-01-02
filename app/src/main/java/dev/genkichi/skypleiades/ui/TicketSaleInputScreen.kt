@@ -86,8 +86,8 @@ fun TicketSaleInputRoute(
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
 
-    LaunchedEffect(uiState.saveStatus) {
-        if (uiState.saveStatus == SaveStatus.SAVED) onSaved()
+    LaunchedEffect(uiState.inputStatus) {
+        if (uiState.inputStatus == InputStatus.SAVED) onSaved()
     }
     TicketSaleInputScreen(
         uiState = uiState,
@@ -130,8 +130,8 @@ fun TicketSaleInputScreen(
     val snackbarHostState = remember { SnackbarHostState() }
     var isDiscardDialogOpen by rememberSaveable { mutableStateOf(false) }
 
-    LaunchedEffect(uiState.saveStatus) {
-        if (uiState.saveStatus == SaveStatus.FAILED) {
+    LaunchedEffect(uiState.inputStatus) {
+        if (uiState.inputStatus == InputStatus.FAILED) {
             snackbarHostState.showSnackbar(
                 message = "保存できませんでした。もう一度お試しください",
                 duration = SnackbarDuration.Short,
@@ -602,7 +602,7 @@ private fun TicketSaleInputScreenEmptyPreview() {
                 applicationDeadlineAt = null,
                 resultAnnouncementAt = null,
                 messages = TicketSaleInputMessages(),
-                saveStatus = SaveStatus.EDITING,
+                inputStatus = InputStatus.EDITING,
                 isInputChanged = false,
             ),
             eventNameState = TextFieldState(),
@@ -636,7 +636,7 @@ private fun TicketSaleInputScreenMessagesPreview() {
                     saleTypeMessage = "受付の種類を入れてください",
                     saleMethodMessage = "受付の方式を選んでください",
                 ),
-                saveStatus = SaveStatus.EDITING,
+                inputStatus = InputStatus.EDITING,
                 isInputChanged = false,
             ),
             eventNameState = TextFieldState(),
@@ -665,7 +665,7 @@ private fun TicketSaleInputScreenFirstComePreview() {
                 applicationDeadlineAt = null,
                 resultAnnouncementAt = null,
                 messages = TicketSaleInputMessages(),
-                saveStatus = SaveStatus.EDITING,
+                inputStatus = InputStatus.EDITING,
                 isInputChanged = true,
             ),
             eventNameState = TextFieldState(),
