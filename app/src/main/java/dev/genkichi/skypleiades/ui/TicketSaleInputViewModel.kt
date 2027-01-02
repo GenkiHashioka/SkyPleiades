@@ -2,6 +2,7 @@ package dev.genkichi.skypleiades.ui
 
 import android.util.Log
 import androidx.compose.foundation.text.input.TextFieldState
+import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -18,6 +19,7 @@ import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import dev.genkichi.skypleiades.SkyPleiadesApplication
 import dev.genkichi.skypleiades.data.SaleMethod
+import dev.genkichi.skypleiades.data.TicketSaleNotFoundException
 import dev.genkichi.skypleiades.data.TicketSaleRepository
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.SharingStarted
@@ -119,6 +121,12 @@ class TicketSaleInputViewModel(
         initialValue = createUiState(),
     )
 
+    init {
+        if (ticketSaleId != null && initialInput == null) {
+            loadTicketSale(ticketSaleId)
+        }
+    }
+
     /** 受付の方式を [newSaleMethod] に変更する。 */
     fun updateSaleMethod(newSaleMethod: SaleMethod) {
         saleMethod = newSaleMethod
@@ -140,12 +148,20 @@ class TicketSaleInputViewModel(
     }
 
     /**
-     * 保存処理。
+     * 保存処理。登録の場合は受付を追加し、編集の場合は受付を更新する。
      *
-     * 決まりを満たしていれば保存し、満たしていなければメッセージを出す。保存中と保存済みであれば、保存処理を開始せずに終了する。
+     * 決まりを満たしていれば保存し、満たしていなければメッセージを出す。
+     * [inputStatus] が `EDITING` か `FAILED` の場合のみ、保存処理を開始する。
+     * 更新する受付がデータベースにない場合は、 [inputStatus] を `NOT_FOUND` にする。
      */
     fun save() {
-        if (inputStatus == InputStatus.SAVING || inputStatus == InputStatus.SAVED) return
+        if (inputStatus == InputStatus.LOADING ||
+            inputStatus == InputStatus.SAVING ||
+            inputStatus == InputStatus.SAVED ||
+            inputStatus == InputStatus.NOT_FOUND
+        ) {
+            return
+        }
 
         val ticketSaleInput = currentInput()
 
@@ -156,14 +172,21 @@ class TicketSaleInputViewModel(
 
         inputStatus = InputStatus.SAVING
 
-        val ticketSale = ticketSaleInput.toTicketSale()
+        val ticketSale = ticketSaleInput.toTicketSale(id = ticketSaleId ?: 0L)
         viewModelScope.launch {
             try {
-                ticketSaleRepository.insert(ticketSale)
+                if (ticketSaleId == null) {
+                    ticketSaleRepository.insert(ticketSale)
+                } else {
+                    ticketSaleRepository.update(ticketSale)
+                }
+
                 inputStatus = InputStatus.SAVED
             } catch (cancellationException: CancellationException) {
                 // coroutine取消時の合図のため、失敗として扱わずに投げ直す。
                 throw cancellationException
+            } catch (ticketSaleNotFoundException: TicketSaleNotFoundException) {
+                inputStatus = InputStatus.NOT_FOUND
             } catch (exception: Exception) {
                 Log.e("TicketSaleInputViewModel", "受付を保存できなかった", exception)
                 inputStatus = InputStatus.FAILED
@@ -209,6 +232,36 @@ class TicketSaleInputViewModel(
         applicationDeadlineAt = applicationDeadlineAt,
         resultAnnouncementAt = resultAnnouncementAt,
     )
+
+    /**
+     * [id] の受付を読み込み、入力中の値と [initialInput] に入れる。
+     *
+     * 受付がデータベースにない場合は、 [inputStatus] を `NOT_FOUND` にする。
+     */
+    private fun loadTicketSale(id: Long) {
+        viewModelScope.launch {
+            val ticketSale = ticketSaleRepository.getById(id)
+            if (ticketSale == null) {
+                inputStatus = InputStatus.NOT_FOUND
+                return@launch
+            }
+
+            val ticketSaleInput = ticketSale.toTicketSaleInput()
+
+            eventNameState.setTextAndPlaceCursorAtEnd(ticketSaleInput.eventName)
+            saleTypeState.setTextAndPlaceCursorAtEnd(ticketSaleInput.saleType)
+            oshiNameState.setTextAndPlaceCursorAtEnd(ticketSaleInput.oshiName)
+            applicationUrlState.setTextAndPlaceCursorAtEnd(ticketSaleInput.applicationUrl)
+            saleMethod = ticketSaleInput.saleMethod
+            applicationStartAt = ticketSaleInput.applicationStartAt
+            applicationDeadlineAt = ticketSaleInput.applicationDeadlineAt
+            resultAnnouncementAt = ticketSaleInput.resultAnnouncementAt
+
+            initialInput = ticketSaleInput
+
+            inputStatus = InputStatus.EDITING
+        }
+    }
 
     companion object {
         /**
