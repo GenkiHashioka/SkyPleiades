@@ -74,15 +74,21 @@ import kotlin.time.toKotlinInstant
  *
  * [TicketSaleInputViewModel] を受け取り、状態を取り出して [TicketSaleInputScreen] に渡す。
  *
+ * @param ticketSaleId 編集の場合は直す受付の `id` 、登録の場合は `null` を渡す。
  * @param onSaved 受付を保存できたときに呼び出す。
  * @param onBack 保存せずに、 1 つ前の画面に戻るときに呼び出す。
  */
 @Composable
 fun TicketSaleInputRoute(
+    ticketSaleId: Long?,
     onSaved: () -> Unit,
     onBack: () -> Unit,
     modifier: Modifier = Modifier,
-    viewModel: TicketSaleInputViewModel = viewModel(factory = TicketSaleInputViewModel.Factory)
+    viewModel: TicketSaleInputViewModel = viewModel(
+        factory = TicketSaleInputViewModel.createFactory(
+            ticketSaleId = ticketSaleId,
+        )
+    )
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
 

@@ -69,8 +69,9 @@ fun SkyPleiadesNavigation() {
                 )
             }
 
-            entry<TicketSaleInputKey> {
+            entry<TicketSaleInputKey> { key ->
                 TicketSaleInputRoute(
+                    ticketSaleId = key.ticketSaleId,
                     onSaved = {
                         navigateBack()
                     },

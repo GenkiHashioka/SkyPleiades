@@ -34,6 +34,7 @@ import kotlin.time.Instant
 @OptIn(SavedStateHandleSaveableApi::class)
 class TicketSaleInputViewModel(
     private val ticketSaleRepository: TicketSaleRepository,
+    private val ticketSaleId: Long?,
     savedStateHandle: SavedStateHandle,
 ) : ViewModel() {
     /** イベント名の欄の文字。画面の入力欄で直接書き換える。 */
@@ -75,23 +76,36 @@ class TicketSaleInputViewModel(
      */
     private var isCheckingInput by savedStateHandle.saveable { mutableStateOf(false) }
 
-    /** 入力画面の段階。 `SavedStateHandle` には預けない。 */
-    private var inputStatus: InputStatus by mutableStateOf(InputStatus.EDITING)
-
     /**
      * 画面を開いた時の入力の写し。入力を変えたかどうかを調べるために、今の写しと比べる。
-     * 登録では、全て空にする。
-     * アプリが裏で止められた後は入力中の値が戻っているので、 [currentInput] からは作らない。
+     *
+     * 登録では、全て空にする。編集では、保存済みの値を読み終わるまで `null` 。
+     * アプリが裏で止められても、戻ったときに読み直さないように、 `SavedStateHandle` に預ける。
      */
-    private val initialInput = TicketSaleInput(
-        eventName = "",
-        saleType = "",
-        oshiName = "",
-        applicationUrl = "",
-        saleMethod = null,
-        applicationStartAt = null,
-        applicationDeadlineAt = null,
-        resultAnnouncementAt = null,
+    private var initialInput: TicketSaleInput? by savedStateHandle.saveable {
+        mutableStateOf(
+            if (ticketSaleId == null) {
+                TicketSaleInput(
+                    eventName = "",
+                    saleType = "",
+                    oshiName = "",
+                    applicationUrl = "",
+                    saleMethod = null,
+                    applicationStartAt = null,
+                    applicationDeadlineAt = null,
+                    resultAnnouncementAt = null,
+                )
+            } else null
+        )
+    }
+
+    /** 入力画面の段階。 `SavedStateHandle` には預けない。 */
+    private var inputStatus: InputStatus by mutableStateOf(
+        if (initialInput == null) {
+            InputStatus.LOADING
+        } else {
+            InputStatus.EDITING
+        }
     )
 
     /**
@@ -180,7 +194,7 @@ class TicketSaleInputViewModel(
             resultAnnouncementAt = input.resultAnnouncementAt,
             messages = if (isCheckingInput) validateTicketSaleInput(input) else TicketSaleInputMessages(),
             inputStatus = inputStatus,
-            isInputChanged = input != initialInput
+            isInputChanged = initialInput != null && input != initialInput
         )
     }
 
@@ -197,12 +211,17 @@ class TicketSaleInputViewModel(
     )
 
     companion object {
-        /** 部品の置き場（`AppContainer`）から Repository を取り出して、この ViewModel を作成する。 */
-        val Factory: ViewModelProvider.Factory = viewModelFactory {
+        /**
+         * [ticketSaleId] の受付を入力する ViewModel の factory を返却する。登録の場合は、 `null` を渡す。
+         *
+         * Repository は、部品の置き場 (`AppContainer`) から取り出す。
+         */
+        fun createFactory(ticketSaleId: Long?): ViewModelProvider.Factory = viewModelFactory {
             initializer {
                 val application = this[APPLICATION_KEY] as SkyPleiadesApplication
                 TicketSaleInputViewModel(
                     ticketSaleRepository = application.appContainer.ticketSaleRepository,
+                    ticketSaleId = ticketSaleId,
                     savedStateHandle = createSavedStateHandle(),
                 )
             }
